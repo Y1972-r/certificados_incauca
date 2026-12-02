@@ -1,0 +1,684 @@
+from copy import copy
+from datetime import datetime, time
+import glob
+import os
+import re
+import subprocess
+import unicodedata
+from zoneinfo import ZoneInfo
+import openpyxl
+from openpyxl.drawing.image import Image as XLImage
+import pandas as pd
+from PIL import Image as PILImage, ImageChops
+import streamlit as st
+
+st.set_page_config(
+    page_title="Certificados de Calidad - Incauca S.A.",
+    page_icon="🌿",
+    layout="wide",
+)
+
+# ==============================================================================
+# 1. REGLAS DE NEGOCIO, CELDAS Y REQUISITOS OFICIALES (MÍNIMO / MÁXIMO)
+# ==============================================================================
+# Cada tupla en "celdas" tiene: (Celda_Excel, Columna_Analisis, Formato, Minimo, Maximo)
+CONFIG_LINEAS = {
+    "Crudo Seco": {
+        "icono": "🟤",
+        "plantilla": "plantillas/Plantilla_Crudo.xlsm",
+        "tipo_analisis": "crudo",
+        "requiere_compuesta": False,
+        "codigos": ["1630", "1631", "1632", "313", "3356"],
+        "celdas": [
+            ("E22", "FaSe1AzCruSe", "0.00", None, 0.30),
+            ("E23", "Color Az.C.S", "0", None, None),
+            ("E24", "Ceniz.Az.C.S", "0.000", None, 0.700),
+            ("E25", "SO2.Az.C.Sec", "0.00", None, 10.00),
+            ("E26", "HuAz.CruSeMR", "0.000", None, 1.000),
+            ("E27", "Pol. Az.C.S", "0.00", 96.00, None),
+        ],
+    },
+    "Blanco Especial": {
+        "icono": "✨",
+        "plantilla": "plantillas/Plantilla_Blanco_Especial.xlsm",
+        "tipo_analisis": "blanco_esp",
+        "requiere_compuesta": False,
+        "codigos": ["1648", "1649", "1650", "3355", "3883"],
+        "celdas": [
+            ("E22", "AR Bco Esp", "0.000", None, 0.100),
+            ("E23", "Color Az.B.E", "0", None, 180.0),
+            ("E24", "CenCo.Az.Bes", "0.000", None, 0.100),
+            ("E25", "Hum.R.Az.B.E", "0.000", None, 0.060),
+            ("E26", "Pol. Az. B.E", "0.00", 99.60, 99.99),
+            ("E27", "SO2.Az.B.E", "0.00", None, 10.00),
+            ("E28", "Turb. Az.B.E", "0", None, 80.0),
+        ],
+    },
+    "Blanco Estándar": {
+        "icono": "⚪",
+        "plantilla": "plantillas/Plantilla_Blanco.xlsm",
+        "tipo_analisis": "blanco",
+        "requiere_compuesta": True,
+        "codigos": [
+            "3778",
+            "197",
+            "3873",
+            "315",
+            "3578",
+            "Q-C3874",
+            "1716",
+            "315A",
+        ],
+        "celdas": [
+            ("E22", "Color Az.Bco", "0", None, 400.0),
+            ("E23", "Ceniz.Az.Bco", "0.000", None, 0.150),
+            ("E24", "Hum.R.Az.Bco", "0.000", None, 0.070),
+            ("E25", "Pol. Az. Bco", "0.00", 99.40, None),
+            ("E26", "SO2.Az.Bco", "0.000", None, 10.000),
+            ("E27", "Turb. Az.Bco", "0", None, 250.0),
+        ],
+    },
+    "Blanco Sucroal": {
+        "icono": "💎",
+        "plantilla": "plantillas/Plantilla_Blanco_Sucroal.xlsm",
+        "tipo_analisis": "blanco",
+        "requiere_compuesta": True,
+        "codigos": ["3597", "3537"],
+        "celdas": [
+            ("E22", "SedAzSucro", "0.00", None, 35.00),
+            ("E23", "Color Az.Bco", "0", None, 400.0),
+            ("E24", "Ceniz.Az.Bco", "0.000", None, 0.150),
+            ("E25", "Hum.R.Az.Bco", "0.000", None, 0.100),
+            ("E26", "Pol. Az. Bco", "0.00", 98.70, 100.00),
+            ("E27", "SO2.Az.Bco", "0.000", None, 10.000),
+            ("E28", "Turb. Az.Bco", "0", None, 180.0),
+        ],
+    },
+}
+
+
+# ==============================================================================
+# 2. FUNCIONES AUXILIARES DE LIMPIEZA, TURNOS Y FIRMAS
+# ==============================================================================
+def normalizar_nombre_archivo(texto):
+  texto = str(texto).replace("Emitido por:", "").strip().lower()
+  texto = (
+      unicodedata.normalize("NFKD", texto)
+      .encode("ascii", "ignore")
+      .decode("utf-8")
+  )
+  return re.sub(r"[^a-z0-9]+", "_", texto).strip("_")
+
+
+def extraer_codigo_embalaje(texto_embalaje):
+  parte = str(texto_embalaje).split("-").strip()
+  if parte == "Q" and "-" in str(texto_embalaje):
+    parte = "-".join(str(texto_embalaje).split("-")[:2]).strip()
+  return parte
+
+
+def clasificar_linea(codigo_emb):
+  for linea, info in CONFIG_LINEAS.items():
+    if codigo_emb in info["codigos"]:
+      return linea
+  return None
+
+
+def limpiar_hora(valor):
+  if pd.isna(valor):
+    return ""
+  if isinstance(valor, (int, float)):
+    segundos = round(valor * 86400)
+    horas = (segundos // 3600) % 24
+    minutos = (segundos % 3600) // 60
+    return f"{horas:02d}:{minutos:02d}"
+  if isinstance(valor, (datetime, time, pd.Timestamp)):
+    return f"{valor.hour:02d}:{valor.minute:02d}"
+  match = re.search(r"(\d{1,2}):(\d{2})", str(valor).strip())
+  return f"{int(match.group(1)):02d}:{int(match.group(2)):02d}" if match else ""
+
+
+def obtener_turno(hora_hhmm):
+  if not hora_hhmm or ":" not in hora_hhmm:
+    return 1
+  h = int(hora_hhmm.split(":"))
+  if 6 <= h < 14:
+    return 1
+  elif 14 <= h < 22:
+    return 2
+  else:
+    return 3
+
+
+def preparar_firma(ruta_original, ruta_recortada, ancho_objetivo):
+  img = PILImage.open(ruta_original).convert("RGBA")
+  fondo = PILImage.new("RGBA", img.size, (255, 255, 255, 255))
+  diff = ImageChops.difference(img.convert("RGB"), fondo.convert("RGB"))
+  caja = diff.getbbox()
+  if caja:
+    img = img.crop(caja)
+  nuevos_datos = list()
+  for r, g, b, a in img.getdata():
+    if r > 240 and g > 240 and b > 240:
+      nuevos_datos.append((255, 255, 255, 0))
+    else:
+      nuevos_datos.append((r, g, b, a))
+  img.putdata(nuevos_datos)
+  ancho_orig, alto_orig = img.size
+  alto_objetivo = int(alto_orig * (ancho_objetivo / float(ancho_orig)))
+  img = img.resize((ancho_objetivo, alto_objetivo), PILImage.Resampling.LANCZOS)
+  img.save(ruta_recortada, "PNG")
+  return ruta_recortada
+
+
+def escribir_celda(hoja, coord, valor, negrilla=None, formato_num=None):
+  celda = hoja[coord]
+  if isinstance(celda, openpyxl.cell.cell.MergedCell):
+    for rango in hoja.merged_cells.ranges:
+      if coord in rango:
+        celda = hoja.cell(row=rango.min_row, column=rango.min_col)
+        break
+  celda.value = valor
+  if negrilla is not None and celda.font:
+    nueva_fuente = copy(celda.font)
+    nueva_fuente.bold = negrilla
+    celda.font = nueva_fuente
+  if formato_num:
+    celda.number_format = formato_num
+
+
+# ==============================================================================
+# 3. CARGA RECURSIVA, LÓGICA DE COMPUESTAS, PONDERACIÓN Y VALIDACIÓN
+# ==============================================================================
+@st.cache_data(ttl=60)
+def cargar_y_ponderar_datos():
+  # A. Leer archivos de Lotes
+  archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
+  registros_lotes = list()
+
+  for ruta in archivos_lotes:
+    try:
+      df_raw = pd.read_excel(ruta)
+      df_raw.columns = [str(c).strip() for c in df_raw.columns]
+      fecha_actual = None
+      for _, row in df_raw.iterrows():
+        fila_txt = " ".join([str(v) for v in row.values if pd.notna(v)])
+        match_f = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", fila_txt)
+        if match_f:
+          fecha_actual = datetime.strptime(
+              match_f.group(1), "%d/%m/%Y"
+          ).strftime("%Y-%m-%d")
+        elif pd.notna(row.get("Lote")) and fecha_actual is not None:
+          hora_c = limpiar_hora(row.get("Hora", ""))
+          emb_txt = str(row.get("Embalaje", "")).strip()
+          cod_emb = extraer_codigo_embalaje(emb_txt)
+          linea = clasificar_linea(cod_emb)
+          if hora_c and linea:
+            registros_lotes.append({
+                "Fecha_Clean": fecha_actual,
+                "Hora_Clean": hora_c,
+                "Turno": obtener_turno(hora_c),
+                "Linea": linea,
+                "Codigo_Emb": cod_emb,
+                "Embalaje": emb_txt,
+                "Producto": str(row.get("Producto", "")).strip(),
+                "Inicial": pd.to_numeric(row.get("Inicial"), errors="coerce"),
+                "Final": pd.to_numeric(row.get("Final"), errors="coerce"),
+                "Cant_Conv": (
+                    pd.to_numeric(row.get("Cant. Conv."), errors="coerce") or 0
+                ),
+            })
+    except Exception:
+      continue
+
+  if not registros_lotes:
+    return pd.DataFrame()
+
+  df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
+      subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
+  )
+
+  # B. Leer archivos de Análisis
+  archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
+  lista_analisis = list()
+
+  for ruta in archivos_analisis:
+    try:
+      df_top = pd.read_excel(ruta, header=None, nrows=10)
+      emitido_por = "default_elaboro"
+      fila_enc = 0
+      for i, r in df_top.iterrows():
+        vals = [str(x).strip() for x in r.values if pd.notna(x)]
+        for v in vals:
+          if v.startswith("Emitido por:"):
+            emitido_por = normalizar_nombre_archivo(v)
+        if "Fecha" in vals:
+          fila_enc = i
+          break
+
+      df_an = pd.read_excel(ruta, skiprows=fila_enc)
+      df_an.columns = [str(c).strip() for c in df_an.columns]
+      df_an["Fecha_Clean"] = pd.to_datetime(
+          df_an["Fecha"], errors="coerce"
+      ).dt.strftime("%Y-%m-%d")
+      df_an["Hora_Clean"] = df_an["Hora"].apply(limpiar_hora)
+      df_an["Turno"] = df_an["Hora_Clean"].apply(obtener_turno)
+      df_an["Analista_Firma"] = emitido_por
+
+      if "Pol. Az.C.S" in df_an.columns:
+        df_an["Tipo_Analisis"] = "crudo"
+      elif "Pol. Az. B.E" in df_an.columns:
+        df_an["Tipo_Analisis"] = "blanco_esp"
+      elif "Pol. Az. Bco" in df_an.columns:
+        df_an["Tipo_Analisis"] = "blanco"
+      else:
+        continue
+
+      df_an = df_an.dropna(subset=["Fecha_Clean"])
+      lista_analisis.append(df_an)
+    except Exception:
+      continue
+
+  if not lista_analisis:
+    return pd.DataFrame()
+
+  df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
+
+  # C. Procesar y ponderar cada Día + Línea + Código de Embalaje
+  certificados_diarios = list()
+  cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
+
+  for (fecha, linea, cod_emb), grupo in df_lotes.groupby(
+      ["Fecha_Clean", "Linea", "Codigo_Emb"]
+  ):
+    info_linea = CONFIG_LINEAS[linea]
+    tipo_an = info_linea["tipo_analisis"]
+    df_an_tipo = df_analisis_total[
+        df_analisis_total["Tipo_Analisis"] == tipo_an
+    ].copy()
+
+    # Cruzar los lotes de este código con los análisis por Fecha y Hora
+    cruce = pd.merge(
+        grupo,
+        df_an_tipo,
+        on=["Fecha_Clean", "Hora_Clean", "Turno"],
+        how="left",
+    )
+
+    tiene_compuesta = True
+    if info_linea["requiere_compuesta"]:
+      # Verificar qué filas de 'cruce' tienen los datos completos de muestra compuesta
+      for c_req in cols_compuesta_bco:
+        if c_req not in cruce.columns:
+          cruce[c_req] = pd.NA
+        else:
+          cruce[c_req] = pd.to_numeric(cruce[c_req], errors="coerce")
+
+      cruce["Es_Compuesta"] = (
+          cruce["Pol. Az. Bco"].notna()
+          & cruce["Ceniz.Az.Bco"].notna()
+          & cruce["SO2.Az.Bco"].notna()
+      )
+
+      if not cruce["Es_Compuesta"].any():
+        tiene_compuesta = False
+      else:
+        # Rellenar los datos faltantes de las muestras parciales usando la compuesta de su mismo turno
+        # (y si un turno tuvo parcial pero la compuesta cayó en otro turno del mismo día, toma la del día)
+        compuestas_dia = cruce[cruce["Es_Compuesta"]]
+        for idx_c, row_c in cruce.iterrows():
+          if not row_c["Es_Compuesta"]:
+            comp_turno = compuestas_dia[
+                compuestas_dia["Turno"] == row_c["Turno"]
+            ]
+            fuente = (
+                comp_turno.iloc
+                if not comp_turno.empty
+                else compuestas_dia.iloc
+            )
+            for _, col_excel, _, _, _ in info_linea["celdas"]:
+              val_actual = pd.to_numeric(
+                  row_c.get(col_excel), errors="coerce"
+              )
+              if pd.isna(val_actual) and col_excel in fuente:
+                cruce.at[idx_c, col_excel] = fuente[col_excel]
+
+    cant_total = cruce["Cant_Conv"].sum()
+    lote_min = (
+        int(cruce["Inicial"].min()) if pd.notna(cruce["Inicial"].min()) else 0
+    )
+    lote_max = (
+        int(cruce["Final"].max()) if pd.notna(cruce["Final"].max()) else 0
+    )
+
+    analistas_validos = cruce["Analista_Firma"].dropna()
+    analista_dia = (
+        analistas_validos.mode()
+        if not analistas_validos.empty
+        else "default_elaboro"
+    )
+
+    registro_cert = {
+        "Mes": fecha[:7],
+        "Fecha_Clean": fecha,
+        "Linea": linea,
+        "Codigo_Emb": cod_emb,
+        "Embalaje": grupo["Embalaje"].iloc,
+        "Producto": grupo["Producto"].iloc,
+        "Rango_Lote": f"{lote_min} - {lote_max}",
+        "Cant_Total": (
+            int(cant_total)
+            if cant_total == int(cant_total)
+            else round(cant_total, 2)
+        ),
+        "Turnos_Dia": len(grupo),
+        "Analista_Firma": analista_dia,
+        "Aprobado": True,
+        "Motivo_Rechazo": "",
+    }
+
+    if not tiene_compuesta:
+      registro_cert["Aprobado"] = False
+      registro_cert["Motivo_Rechazo"] = (
+          "Sin muestra compuesta asociada en el día"
+      )
+
+    # Calcular promedio ponderado y validar requisitos (Mínimo y Máximo)
+    fallos_especificacion = list()
+    for _, col_excel, fmt_num, req_min, req_max in info_linea["celdas"]:
+      valor_pond = None
+      if col_excel in cruce.columns:
+        vals = pd.to_numeric(cruce[col_excel], errors="coerce")
+        pesos = cruce["Cant_Conv"]
+        mask = vals.notna() & (pesos > 0)
+        if mask.any():
+          valor_pond = (vals[mask] * pesos[mask]).sum() / pesos[mask].sum()
+        elif vals.notna().any():
+          valor_pond = vals.dropna().mean()
+
+      if valor_pond is not None and pd.notna(valor_pond):
+        registro_cert[col_excel] = valor_pond
+        val_redondeado = (
+            round(float(valor_pond))
+            if fmt_num == "0"
+            else round(float(valor_pond), len(fmt_num.split(".")))
+        )
+        if req_min is not None and val_redondeado < req_min:
+          fallos_especificacion.append(
+              f"{col_excel}: {val_redondeado} < Mín {req_min}"
+          )
+        if req_max is not None and val_redondeado > req_max:
+          fallos_especificacion.append(
+              f"{col_excel}: {val_redondeado} > Máx {req_max}"
+          )
+      else:
+        registro_cert[col_excel] = ""
+        fallos_especificacion.append(f"Falta dato: {col_excel}")
+
+    if registro_cert["Aprobado"] and fallos_especificacion:
+      registro_cert["Aprobado"] = False
+      registro_cert["Motivo_Rechazo"] = "Fuera de requisito (" + ", ".join(
+          fallos_especificacion
+      ) + ")"
+
+    certificados_diarios.append(registro_cert)
+
+  df_res = pd.DataFrame(certificados_diarios)
+  if not df_res.empty:
+    df_res = df_res.sort_values(
+        by=["Fecha_Clean", "Codigo_Emb"], ascending=[False, True]
+    )
+  return df_res
+
+
+# ==============================================================================
+# 4. GENERADOR DE PDF INDIVIDUAL AL HACER CLIC
+# ==============================================================================
+def generar_certificado_pdf(datos_cert):
+  linea = datos_cert["Linea"]
+  info_linea = CONFIG_LINEAS[linea]
+  ruta_plantilla = info_linea["plantilla"]
+
+  if not os.path.exists(ruta_plantilla):
+    raise FileNotFoundError(
+        f"No se encontró la plantilla '{ruta_plantilla}' en la carpeta"
+        " plantillas/."
+    )
+
+  wb = openpyxl.load_workbook(ruta_plantilla, keep_vba=True)
+  hoja = wb.active
+
+  dt_prod = datetime.strptime(datos_cert["Fecha_Clean"], "%Y-%m-%d")
+  fecha_prod_str = dt_prod.strftime("%d/%m/%Y")
+  fecha_venc_str = dt_prod.replace(year=dt_prod.year + 2).strftime("%d/%m/%Y")
+  lote_fecha_espacios = dt_prod.strftime("%d %m %Y")
+  hora_colombia = datetime.now(ZoneInfo("America/Bogota")).strftime(
+      "%d/%m/%Y %H:%M"
+  )
+
+  escribir_celda(hoja, "H2", "")
+  escribir_celda(hoja, "I4", hora_colombia, negrilla=False)
+  escribir_celda(hoja, "C9", datos_cert["Producto"], negrilla=False)
+  escribir_celda(hoja, "C11", datos_cert["Embalaje"], negrilla=False)
+
+  escribir_celda(
+      hoja,
+      "A13",
+      f"{datos_cert['Rango_Lote']} ({fecha_prod_str} = {fecha_prod_str})",
+      negrilla=False,
+  )
+  escribir_celda(
+      hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
+  )
+  escribir_celda(hoja, "C14", lote_fecha_espacios, negrilla=False)
+  escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
+
+  for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
+    val = datos_cert.get(col_excel, "")
+    if val != "" and pd.notna(val):
+      val_final = round(float(val)) if fmt_num == "0" else float(val)
+      escribir_celda(
+          hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
+      )
+
+  os.makedirs("temp_pdf", exist_ok=True)
+  nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
+  ruta_f_elab = f"firmas/{nombre_firma}.png"
+  if not os.path.exists(ruta_f_elab):
+    ruta_f_elab = "firmas/default_elaboro.png"
+
+  if os.path.exists(ruta_f_elab):
+    f_lista = preparar_firma(
+        ruta_f_elab, f"temp_pdf/rec_{nombre_firma}.png", 170
+    )
+    hoja.add_image(XLImage(f_lista), "B40")
+
+  ruta_f_rev = "firmas/reviso_maria_camila_cardozo.png"
+  if os.path.exists(ruta_f_rev):
+    f_rev_lista = preparar_firma(ruta_f_rev, "temp_pdf/rec_reviso.png", 175)
+    hoja.add_image(XLImage(f_rev_lista), "G40")
+
+  id_archivo = (
+      f"{datos_cert['Codigo_Emb']}_{datos_cert['Fecha_Clean']}_{datos_cert['Rango_Lote']}"
+  )
+  id_limpio = re.sub(r"[^A-Za-z0-9_-]", "_", id_archivo)
+  excel_temp = f"temp_pdf/temp_{id_limpio}.xlsm"
+  pdf_final = f"temp_pdf/Certificado_{id_limpio}.pdf"
+
+  wb.save(excel_temp)
+  subprocess.run(
+      [
+          "libreoffice",
+          "--headless",
+          "--convert-to",
+          "pdf",
+          "--outdir",
+          "temp_pdf",
+          excel_temp,
+      ],
+      check=True,
+  )
+  os.rename(f"temp_pdf/temp_{id_limpio}.pdf", pdf_final)
+  os.remove(excel_temp)
+  return pdf_final
+
+
+# ==============================================================================
+# 5. INTERFAZ VISUAL WEB
+# ==============================================================================
+st.title("🌿 Portal de Certificados de Calidad - Incauca S.A.")
+st.caption(
+    "Consolidación diaria ponderada con validación de muestras compuestas y"
+    " requisitos."
+)
+
+modo_laboratorio = False
+with st.sidebar:
+  st.header("🔐 Acceso Laboratorio")
+  clave = st.text_input("Clave de Laboratorio:", type="password")
+  if clave == "incauca2026":
+    modo_laboratorio = True
+    st.success("Modo Laboratorio activo")
+    mes_destino = st.text_input(
+        "Carpeta Mes (AAAA-MM):", value=datetime.now().strftime("%Y-%m")
+    )
+    archivos_lotes_up = st.file_uploader(
+        "Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
+    )
+    archivos_an_up = st.file_uploader(
+        "Subir Excel de Análisis", type=["xlsx"], accept_multiple_files=True
+    )
+    if st.button("Guardar y Actualizar Portal"):
+      os.makedirs(f"datos/lotes/{mes_destino}", exist_ok=True)
+      os.makedirs(f"datos/analisis/{mes_destino}", exist_ok=True)
+      for f in archivos_lotes_up:
+        with open(f"datos/lotes/{mes_destino}/{f.name}", "wb") as out:
+          out.write(f.getbuffer())
+      for f in archivos_an_up:
+        with open(f"datos/analisis/{mes_destino}/{f.name}", "wb") as out:
+          out.write(f.getbuffer())
+      st.cache_data.clear()
+      st.success("¡Archivos actualizados!")
+      st.rerun()
+
+df_certificados = cargar_y_ponderar_datos()
+
+if df_certificados.empty:
+  st.info(
+      "Aún no hay datos cargados en `datos/lotes/` y `datos/analisis/`. Sube"
+      " los archivos desde el panel izquierdo o en GitHub."
+  )
+  st.stop()
+
+# Si es cliente, solo ve los certificados aprobados; si ingresó clave de laboratorio, puede auditar los bloqueados
+if not modo_laboratorio:
+  df_visible = df_certificados[df_certificados["Aprobado"] == True]
+else:
+  ver_bloqueados = st.checkbox(
+      "👁️ Mostrar también lotes bloqueados (sin compuesta o fuera de"
+      " requisito)",
+      value=True,
+  )
+  df_visible = (
+      df_certificados
+      if ver_bloqueados
+      else df_certificados[df_certificados["Aprobado"] == True]
+  )
+
+col_f1, col_f2 = st.columns()
+with col_f1:
+  meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
+  if not meses_disp:
+    st.warning("No hay certificados aprobados disponibles.")
+    st.stop()
+  mes_sel = st.selectbox("📅 Seleccionar Mes:", meses_disp)
+with col_f2:
+  busqueda_lote = st.text_input(
+      "🔍 Buscar por número de lote específico (opcional):",
+      placeholder="Ej. 79171 o 400030",
+  ).strip()
+
+df_mes = df_visible[df_visible["Mes"] == mes_sel]
+
+if busqueda_lote:
+  df_filtrado = df_mes[
+      df_mes["Rango_Lote"].str.contains(busqueda_lote, case=False, na=False)
+  ]
+  st.subheader(f"Resultados de búsqueda para '{busqueda_lote}':")
+else:
+  st.subheader("1️⃣ Selecciona el Tipo de Azúcar:")
+  if "linea_sel" not in st.session_state:
+    st.session_state["linea_sel"] = "Crudo Seco"
+
+  cols_lineas = st.columns(len(CONFIG_LINEAS))
+  for i, (nombre_linea, info) in enumerate(CONFIG_LINEAS.items()):
+    conteo = len(
+        df_mes[(df_mes["Linea"] == nombre_linea) & (df_mes["Aprobado"] == True)]
+    )
+    with cols_lineas[i]:
+      if st.button(
+          f"{info['icono']} {nombre_linea}\n({conteo} aprobados)",
+          use_container_width=True,
+          type=(
+              "primary"
+              if st.session_state["linea_sel"] == nombre_linea
+              else "secondary"
+          ),
+      ):
+        st.session_state["linea_sel"] = nombre_linea
+        st.rerun()
+
+  linea_activa = st.session_state["linea_sel"]
+  df_linea = df_mes[df_mes["Linea"] == linea_activa]
+
+  st.subheader(f"2️⃣ Presentaciones disponibles en {linea_activa}:")
+  presentaciones = sorted(df_linea["Embalaje"].unique())
+  if not presentaciones:
+    st.warning(f"No hay lotes registrados para {linea_activa} en {mes_sel}.")
+    st.stop()
+
+  pres_sel = st.selectbox("Elige el código de presentación:", presentaciones)
+  df_filtrado = df_linea[df_linea["Embalaje"] == pres_sel]
+
+st.subheader("3️⃣ Certificados Diarios Ponderados:")
+
+for idx, row in df_filtrado.iterrows():
+  with st.container(border=True):
+    c1, c2, c3, c4 = st.columns()
+    c1.markdown(
+        f"**📅 Fecha:** {datetime.strptime(row['Fecha_Clean'], '%Y-%m-%d').strftime('%d/%m/%Y')}\n\n"
+        f"**📦 Código:** `{row['Codigo_Emb']}`"
+    )
+    c2.markdown(
+        f"**🔢 Lotes del día:** `{row['Rango_Lote']}`\n\n"
+        f"**⚖️ Producción total:** **{row['Cant_Total']} QQ** ({row['Turnos_Dia']} turnos)"
+    )
+
+    col_pol = [c for c in row.index if c.startswith("Pol.") and row[c] != ""]
+    col_color = [c for c in row.index if c.startswith("Color") and row[c] != ""]
+    pol_txt = f"{float(row[col_pol]):.2f} °Z" if col_pol else "-"
+    color_txt = f"{round(float(row[col_color]))} UI" if col_color else "-"
+    c3.markdown(
+        f"**📊 Pol. Ponderada:** {pol_txt}\n\n**🎨 Color Ponderado:** {color_txt}"
+    )
+
+    with c4:
+      if not row["Aprobado"]:
+        st.error(f"🚫 No generado:\n{row['Motivo_Rechazo']}")
+      else:
+        key_btn = f"btn_{row['Fecha_Clean']}_{row['Codigo_Emb']}_{idx}"
+        if st.button("📄 Generar PDF", key=key_btn, use_container_width=True):
+          try:
+            with st.spinner("Generando PDF ponderado..."):
+              ruta_pdf = generar_certificado_pdf(row.to_dict())
+            with open(ruta_pdf, "rb") as f_pdf:
+              st.download_button(
+                  label="⬇️ Descargar PDF",
+                  data=f_pdf,
+                  file_name=os.path.basename(ruta_pdf),
+                  mime="application/pdf",
+                  key=f"dl_{key_btn}",
+                  use_container_width=True,
+              )
+          except Exception as e:
+            st.error(f"Error: {e}")
