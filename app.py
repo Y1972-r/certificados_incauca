@@ -21,7 +21,6 @@ st.set_page_config(
 # ==============================================================================
 # 1. REGLAS DE NEGOCIO, CELDAS Y REQUISITOS OFICIALES (MÍNIMO / MÁXIMO)
 # ==============================================================================
-# Cada tupla en "celdas" tiene: (Celda_Excel, Columna_Analisis, Formato, Minimo, Maximo)
 CONFIG_LINEAS = {
     "Crudo Seco": {
         "icono": "🟤",
@@ -96,7 +95,6 @@ CONFIG_LINEAS = {
     },
 }
 
-
 # ==============================================================================
 # 2. FUNCIONES AUXILIARES DE LIMPIEZA, TURNOS Y FIRMAS
 # ==============================================================================
@@ -109,20 +107,20 @@ def normalizar_nombre_archivo(texto):
   )
   return re.sub(r"[^a-z0-9]+", "_", texto).strip("_")
 
-
 def extraer_codigo_embalaje(texto_embalaje):
-  parte = str(texto_embalaje).split("-").strip()
-  if parte == "Q" and "-" in str(texto_embalaje):
-    parte = "-".join(str(texto_embalaje).split("-")[:2]).strip()
-  return parte
-
+  texto = str(texto_embalaje).strip()
+  if " - " in texto:
+    return texto.split(" - ").strip()
+  partes = texto.split("-")
+  if len(partes) > 1 and partes.strip() == "Q":
+    return f"{partes.strip()}-{partes.strip()}"
+  return partes.strip()
 
 def clasificar_linea(codigo_emb):
   for linea, info in CONFIG_LINEAS.items():
     if codigo_emb in info["codigos"]:
       return linea
   return None
-
 
 def limpiar_hora(valor):
   if pd.isna(valor):
@@ -137,18 +135,17 @@ def limpiar_hora(valor):
   match = re.search(r"(\d{1,2}):(\d{2})", str(valor).strip())
   return f"{int(match.group(1)):02d}:{int(match.group(2)):02d}" if match else ""
 
-
 def obtener_turno(hora_hhmm):
   if not hora_hhmm or ":" not in hora_hhmm:
     return 1
-  h = int(hora_hhmm.split(":"))
+  hora_str, _ = hora_hhmm.split(":")
+  h = int(hora_str)
   if 6 <= h < 14:
     return 1
   elif 14 <= h < 22:
     return 2
   else:
     return 3
-
 
 def preparar_firma(ruta_original, ruta_recortada, ancho_objetivo):
   img = PILImage.open(ruta_original).convert("RGBA")
@@ -170,7 +167,6 @@ def preparar_firma(ruta_original, ruta_recortada, ancho_objetivo):
   img.save(ruta_recortada, "PNG")
   return ruta_recortada
 
-
 def escribir_celda(hoja, coord, valor, negrilla=None, formato_num=None):
   celda = hoja[coord]
   if isinstance(celda, openpyxl.cell.cell.MergedCell):
@@ -186,15 +182,14 @@ def escribir_celda(hoja, coord, valor, negrilla=None, formato_num=None):
   if formato_num:
     celda.number_format = formato_num
 
-
 # ==============================================================================
 # 3. CARGA RECURSIVA, LÓGICA DE COMPUESTAS, PONDERACIÓN Y VALIDACIÓN
 # ==============================================================================
 @st.cache_data(ttl=60)
 def cargar_y_ponderar_datos():
-  # A. Leer archivos de Lotes
   archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
   registros_lotes = list()
+  errores_lectura = list()
 
   for ruta in archivos_lotes:
     try:
@@ -228,17 +223,9 @@ def cargar_y_ponderar_datos():
                     pd.to_numeric(row.get("Cant. Conv."), errors="coerce") or 0
                 ),
             })
-    except Exception:
-      continue
+    except Exception as e:
+      errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
 
-  if not registros_lotes:
-    return pd.DataFrame()
-
-  df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
-      subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
-  )
-
-  # B. Leer archivos de Análisis
   archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
   lista_analisis = list()
 
@@ -276,15 +263,17 @@ def cargar_y_ponderar_datos():
 
       df_an = df_an.dropna(subset=["Fecha_Clean"])
       lista_analisis.append(df_an)
-    except Exception:
-      continue
+    except Exception as e:
+      errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
 
-  if not lista_analisis:
-    return pd.DataFrame()
+  if not registros_lotes or not lista_analisis:
+    return pd.DataFrame(), errores_lectura
 
+  df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
+      subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
+  )
   df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
 
-  # C. Procesar y ponderar cada Día + Línea + Código de Embalaje
   certificados_diarios = list()
   cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
 
@@ -297,7 +286,6 @@ def cargar_y_ponderar_datos():
         df_analisis_total["Tipo_Analisis"] == tipo_an
     ].copy()
 
-    # Cruzar los lotes de este código con los análisis por Fecha y Hora
     cruce = pd.merge(
         grupo,
         df_an_tipo,
@@ -307,7 +295,6 @@ def cargar_y_ponderar_datos():
 
     tiene_compuesta = True
     if info_linea["requiere_compuesta"]:
-      # Verificar qué filas de 'cruce' tienen los datos completos de muestra compuesta
       for c_req in cols_compuesta_bco:
         if c_req not in cruce.columns:
           cruce[c_req] = pd.NA
@@ -323,8 +310,6 @@ def cargar_y_ponderar_datos():
       if not cruce["Es_Compuesta"].any():
         tiene_compuesta = False
       else:
-        # Rellenar los datos faltantes de las muestras parciales usando la compuesta de su mismo turno
-        # (y si un turno tuvo parcial pero la compuesta cayó en otro turno del mismo día, toma la del día)
         compuestas_dia = cruce[cruce["Es_Compuesta"]]
         for idx_c, row_c in cruce.iterrows():
           if not row_c["Es_Compuesta"]:
@@ -351,20 +336,21 @@ def cargar_y_ponderar_datos():
         int(cruce["Final"].max()) if pd.notna(cruce["Final"].max()) else 0
     )
 
-    analistas_validos = cruce["Analista_Firma"].dropna()
+    analistas_validos = cruce["Analista_Firma"].dropna().tolist()
     analista_dia = (
-        analistas_validos.mode()
-        if not analistas_validos.empty
-        else "default_elaboro"
+        analistas_validos if analistas_validos else "default_elaboro"
     )
+
+    primer_emb = grupo["Embalaje"].tolist()
+    primer_prod = grupo["Producto"].tolist()
 
     registro_cert = {
         "Mes": fecha[:7],
         "Fecha_Clean": fecha,
         "Linea": linea,
         "Codigo_Emb": cod_emb,
-        "Embalaje": grupo["Embalaje"].iloc,
-        "Producto": grupo["Producto"].iloc,
+        "Embalaje": primer_emb,
+        "Producto": primer_prod,
         "Rango_Lote": f"{lote_min} - {lote_max}",
         "Cant_Total": (
             int(cant_total)
@@ -383,7 +369,6 @@ def cargar_y_ponderar_datos():
           "Sin muestra compuesta asociada en el día"
       )
 
-    # Calcular promedio ponderado y validar requisitos (Mínimo y Máximo)
     fallos_especificacion = list()
     for _, col_excel, fmt_num, req_min, req_max in info_linea["celdas"]:
       valor_pond = None
@@ -398,11 +383,8 @@ def cargar_y_ponderar_datos():
 
       if valor_pond is not None and pd.notna(valor_pond):
         registro_cert[col_excel] = valor_pond
-        val_redondeado = (
-            round(float(valor_pond))
-            if fmt_num == "0"
-            else round(float(valor_pond), len(fmt_num.split(".")))
-        )
+        decimales = 0 if "." not in fmt_num else len(fmt_num.split(".")[1])
+        val_redondeado = round(float(valor_pond), decimales)
         if req_min is not None and val_redondeado < req_min:
           fallos_especificacion.append(
               f"{col_excel}: {val_redondeado} < Mín {req_min}"
@@ -417,9 +399,9 @@ def cargar_y_ponderar_datos():
 
     if registro_cert["Aprobado"] and fallos_especificacion:
       registro_cert["Aprobado"] = False
-      registro_cert["Motivo_Rechazo"] = "Fuera de requisito (" + ", ".join(
-          fallos_especificacion
-      ) + ")"
+      registro_cert["Motivo_Rechazo"] = (
+          "Fuera de requisito (" + ", ".join(fallos_especificacion) + ")"
+      )
 
     certificados_diarios.append(registro_cert)
 
@@ -428,8 +410,7 @@ def cargar_y_ponderar_datos():
     df_res = df_res.sort_values(
         by=["Fecha_Clean", "Codigo_Emb"], ascending=[False, True]
     )
-  return df_res
-
+  return df_res, errores_lectura
 
 # ==============================================================================
 # 4. GENERADOR DE PDF INDIVIDUAL AL HACER CLIC
@@ -522,7 +503,6 @@ def generar_certificado_pdf(datos_cert):
   os.remove(excel_temp)
   return pdf_final
 
-
 # ==============================================================================
 # 5. INTERFAZ VISUAL WEB
 # ==============================================================================
@@ -540,7 +520,7 @@ with st.sidebar:
     modo_laboratorio = True
     st.success("Modo Laboratorio activo")
     mes_destino = st.text_input(
-        "Carpeta Mes (AAAA-MM):", value=datetime.now().strftime("%Y-%m")
+        "Carpeta Mes (AAAA-MM):", value="2026-11"
     )
     archivos_lotes_up = st.file_uploader(
         "Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
@@ -561,16 +541,22 @@ with st.sidebar:
       st.success("¡Archivos actualizados!")
       st.rerun()
 
-df_certificados = cargar_y_ponderar_datos()
+df_certificados, errores_lectura = cargar_y_ponderar_datos()
+
+if errores_lectura and modo_laboratorio:
+  for err in errores_lectura:
+    st.warning(err)
 
 if df_certificados.empty:
+  archivos_l = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
+  archivos_a = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
   st.info(
-      "Aún no hay datos cargados en `datos/lotes/` y `datos/analisis/`. Sube"
-      " los archivos desde el panel izquierdo o en GitHub."
+      f"Archivos detectados actualmente -> Lotes: {len(archivos_l)} | Análisis:"
+      f" {len(archivos_a)}. Sube ambos grupos desde el panel izquierdo o en"
+      " GitHub."
   )
   st.stop()
 
-# Si es cliente, solo ve los certificados aprobados; si ingresó clave de laboratorio, puede auditar los bloqueados
 if not modo_laboratorio:
   df_visible = df_certificados[df_certificados["Aprobado"] == True]
 else:
@@ -585,7 +571,7 @@ else:
       else df_certificados[df_certificados["Aprobado"] == True]
   )
 
-col_f1, col_f2 = st.columns()
+col_f1, col_f2 = st.columns([1, 2])
 with col_f1:
   meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
   if not meses_disp:
@@ -644,7 +630,7 @@ st.subheader("3️⃣ Certificados Diarios Ponderados:")
 
 for idx, row in df_filtrado.iterrows():
   with st.container(border=True):
-    c1, c2, c3, c4 = st.columns()
+    c1, c2, c3, c4 = st.columns([2, 3, 2, 2])
     c1.markdown(
         f"**📅 Fecha:** {datetime.strptime(row['Fecha_Clean'], '%Y-%m-%d').strftime('%d/%m/%Y')}\n\n"
         f"**📦 Código:** `{row['Codigo_Emb']}`"
