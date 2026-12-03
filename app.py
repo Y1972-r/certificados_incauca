@@ -386,7 +386,7 @@ def cargar_y_ponderar_datos():
           valor_pond = vals.dropna().mean()
 
       if valor_pond is not None and pd.notna(valor_pond):
-        registro_cert[col_excel] = valor_pond
+        registro_cert[col_excel] = float(valor_pond)
         decimales = 0 if "." not in fmt_num else len(fmt_num.split(".", 1)[1])
         val_redondeado = round(float(valor_pond), decimales)
         if req_min is not None and val_redondeado < req_min:
@@ -398,7 +398,7 @@ def cargar_y_ponderar_datos():
               f"{col_excel}: {val_redondeado} > Máx {req_max}"
           )
       else:
-        registro_cert[col_excel] = ""
+        registro_cert[col_excel] = None
         fallos_especificacion.append(f"Falta dato: {col_excel}")
 
     if registro_cert["Aprobado"] and fallos_especificacion:
@@ -459,8 +459,8 @@ def generar_certificado_pdf(datos_cert):
   escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
 
   for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
-    val = datos_cert.get(col_excel, "")
-    if val != "" and pd.notna(val):
+    val = datos_cert.get(col_excel)
+    if val is not None and pd.notna(val) and val != "":
       val_final = round(float(val)) if fmt_num == "0" else float(val)
       escribir_celda(
           hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
@@ -644,8 +644,8 @@ for idx, row in df_filtrado.iterrows():
         f"**⚖️ Producción total:** **{row['Cant_Total']} QQ** ({row['Turnos_Dia']} turnos)"
     )
 
-    col_pol = [c for c in row.index if c.startswith("Pol.") and row[c] != ""]
-    col_color = [c for c in row.index if c.startswith("Color") and row[c] != ""]
+    col_pol = [c for c in row.index if c.startswith("Pol.") and pd.notna(row[c]) and row[c] != ""]
+    col_color = [c for c in row.index if c.startswith("Color") and pd.notna(row[c]) and row[c] != ""]
     pol_txt = f"{float(row[col_pol[0]]):.2f} °Z" if col_pol else "-"
     color_txt = f"{round(float(row[col_color[0]]))} UI" if col_color else "-"
     c3.markdown(
