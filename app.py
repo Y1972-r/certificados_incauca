@@ -25,6 +25,7 @@ CONFIG_LINEAS = {
     "Crudo Seco": {
         "icono": "🟤",
         "plantilla": "plantillas/Plantilla_Crudo.xlsm",
+        "clave_plantilla": "crudo",
         "tipo_analisis": "crudo",
         "requiere_compuesta": False,
         "codigos": ["1630", "1631", "1632", "313", "3356"],
@@ -40,6 +41,7 @@ CONFIG_LINEAS = {
     "Blanco Especial": {
         "icono": "✨",
         "plantilla": "plantillas/Plantilla_Blanco_Especial.xlsm",
+        "clave_plantilla": "especial",
         "tipo_analisis": "blanco_esp",
         "requiere_compuesta": False,
         "codigos": ["1648", "1649", "1650", "3355", "3883"],
@@ -56,6 +58,7 @@ CONFIG_LINEAS = {
     "Blanco Estándar": {
         "icono": "⚪",
         "plantilla": "plantillas/Plantilla_Blanco.xlsm",
+        "clave_plantilla": "blanco_estandar",
         "tipo_analisis": "blanco",
         "requiere_compuesta": True,
         "codigos": [
@@ -80,6 +83,7 @@ CONFIG_LINEAS = {
     "Blanco Sucroal": {
         "icono": "💎",
         "plantilla": "plantillas/Plantilla_Blanco_Sucroal.xlsm",
+        "clave_plantilla": "sucroal",
         "tipo_analisis": "blanco",
         "requiere_compuesta": True,
         "codigos": ["3597", "3537"],
@@ -96,8 +100,41 @@ CONFIG_LINEAS = {
 }
 
 # ==============================================================================
-# 2. FUNCIONES AUXILIARES DE LIMPIEZA, TURNOS Y FIRMAS
+# 2. FUNCIONES AUXILIARES DE LIMPIEZA, TURNOS, PLANTILLAS Y FIRMAS
 # ==============================================================================
+def buscar_plantilla_real(info_linea):
+  if os.path.exists(info_linea["plantilla"]):
+    return info_linea["plantilla"]
+
+  todos_archivos = glob.glob("**/*.xls*", recursive=True)
+  candidatos = [
+      f
+      for f in todos_archivos
+      if not f.startswith("datos/") and not f.startswith("temp_pdf/")
+  ]
+
+  clave = info_linea["clave_plantilla"]
+  for f in candidatos:
+    nombre = os.path.basename(f).lower()
+    if clave == "crudo" and "crudo" in nombre:
+      return f
+    if clave == "especial" and "especial" in nombre:
+      return f
+    if clave == "sucroal" and "sucroal" in nombre:
+      return f
+    if (
+        clave == "blanco_estandar"
+        and "blanco" in nombre
+        and "especial" not in nombre
+        and "sucroal" not in nombre
+    ):
+      return f
+
+  raise FileNotFoundError(
+      f"No se encontró plantilla para {clave}. Archivos disponibles en el"
+      f" servidor: {candidatos}"
+  )
+
 def normalizar_nombre_archivo(texto):
   texto = str(texto).replace("Emitido por:", "").strip().lower()
   texto = (
@@ -422,13 +459,7 @@ def cargar_y_ponderar_datos():
 def generar_certificado_pdf(datos_cert):
   linea = datos_cert["Linea"]
   info_linea = CONFIG_LINEAS[linea]
-  ruta_plantilla = info_linea["plantilla"]
-
-  if not os.path.exists(ruta_plantilla):
-    raise FileNotFoundError(
-        f"No se encontró la plantilla '{ruta_plantilla}' en la carpeta"
-        " plantillas/."
-    )
+  ruta_plantilla = buscar_plantilla_real(info_linea)
 
   wb = openpyxl.load_workbook(ruta_plantilla, keep_vba=True)
   hoja = wb.active
@@ -468,18 +499,25 @@ def generar_certificado_pdf(datos_cert):
 
   os.makedirs("temp_pdf", exist_ok=True)
   nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
-  ruta_f_elab = f"firmas/{nombre_firma}.png"
-  if not os.path.exists(ruta_f_elab):
-    ruta_f_elab = "firmas/default_elaboro.png"
+  todas_firmas = glob.glob("firmas/*.*")
+  ruta_f_elab = next(
+      (f for f in todas_firmas if nombre_firma in os.path.basename(f).lower()),
+      next(
+          (f for f in todas_firmas if "default" in os.path.basename(f).lower()),
+          None,
+      ),
+  )
 
-  if os.path.exists(ruta_f_elab):
+  if ruta_f_elab and os.path.exists(ruta_f_elab):
     f_lista = preparar_firma(
         ruta_f_elab, f"temp_pdf/rec_{nombre_firma}.png", 170
     )
     hoja.add_image(XLImage(f_lista), "B40")
 
-  ruta_f_rev = "firmas/reviso_maria_camila_cardozo.png"
-  if os.path.exists(ruta_f_rev):
+  ruta_f_rev = next(
+      (f for f in todas_firmas if "reviso" in os.path.basename(f).lower()), None
+  )
+  if ruta_f_rev and os.path.exists(ruta_f_rev):
     f_rev_lista = preparar_firma(ruta_f_rev, "temp_pdf/rec_reviso.png", 175)
     hoja.add_image(XLImage(f_rev_lista), "G40")
 
@@ -487,7 +525,8 @@ def generar_certificado_pdf(datos_cert):
       f"{datos_cert['Codigo_Emb']}_{datos_cert['Fecha_Clean']}_{datos_cert['Rango_Lote']}"
   )
   id_limpio = re.sub(r"[^A-Za-z0-9_-]", "_", id_archivo)
-  excel_temp = f"temp_pdf/temp_{id_limpio}.xlsm"
+  ext_plantilla = os.path.splitext(ruta_plantilla)[1]
+  excel_temp = f"temp_pdf/temp_{id_limpio}{ext_plantilla}"
   pdf_final = f"temp_pdf/Certificado_{id_limpio}.pdf"
 
   wb.save(excel_temp)
