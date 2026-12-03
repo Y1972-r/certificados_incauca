@@ -464,9 +464,26 @@ def cargar_y_ponderar_datos():
 
   df_res = pd.DataFrame(certificados_diarios)
   if not df_res.empty:
+    # Asignar consecutivo anual ordenando cronológicamente desde el 4 de enero de cada año
+    df_res = df_res.sort_values(
+        by=["Fecha_Clean", "Codigo_Emb"], ascending=[True, True]
+    ).reset_index(drop=True)
+    df_res["Consecutivo_Anual"] = ""
+    contadores_anio = {}
+    for i, r in df_res.iterrows():
+      dt_f = datetime.strptime(r["Fecha_Clean"], "%Y-%m-%d")
+      # Inicia el 4 de enero de 2027 y se renueva cada 4 de enero
+      if dt_f >= datetime(2027, 1, 4):
+        anio_ciclo = dt_f.year if (dt_f.month > 1 or dt_f.day >= 4) else dt_f.year - 1
+        contadores_anio[anio_ciclo] = contadores_anio.get(anio_ciclo, 0) + 1
+        df_res.at[i, "Consecutivo_Anual"] = (
+            f"{anio_ciclo} - {contadores_anio[anio_ciclo]:03d}"
+        )
+
+    # Ordenar de más reciente a más antiguo para mostrar en pantalla
     df_res = df_res.sort_values(
         by=["Fecha_Clean", "Codigo_Emb"], ascending=[False, True]
-    )
+    ).reset_index(drop=True)
   return df_res, errores_lectura
 
 # ==============================================================================
@@ -488,7 +505,14 @@ def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
       "%d/%m/%Y %H:%M"
   )
 
-  escribir_celda(hoja, "H2", "")
+  # Consecutivo: vacío hasta el 3 de enero de 2027; automático desde el 4 de enero
+  consecutivo_txt = datos_cert.get("Consecutivo_Anual", "")
+  if consecutivo_txt:
+    escribir_celda(hoja, "G2", consecutivo_txt, negrilla=True)
+    escribir_celda(hoja, "H2", "")
+  else:
+    escribir_celda(hoja, "H2", "")
+
   escribir_celda(hoja, "I4", hora_colombia, negrilla=False)
   escribir_celda(hoja, "C9", datos_cert["Producto"], negrilla=False)
   escribir_celda(hoja, "C11", datos_cert["Embalaje"], negrilla=False)
@@ -513,7 +537,7 @@ def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
           hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
       )
 
-  # --- SELECCIÓN MANUAL O AUTOMÁTICA DE FIRMAS ---
+  # --- SELECCIÓN MANUAL (LABORATORIO) O AUTOMÁTICA (CLIENTES) DE FIRMAS ---
   os.makedirs("temp_pdf", exist_ok=True)
   todas_firmas = glob.glob("firmas/*.*")
 
@@ -585,18 +609,25 @@ def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
 # 5. INTERFAZ VISUAL WEB
 # ==============================================================================
 st.title("🌿 Portal de Certificados de Calidad - Incauca S.A.")
-st.caption(
-    "Consolidación diaria ponderada con validación de muestras compuestas y"
-    " requisitos."
-)
+st.caption("Consulta y descarga de certificados de calidad en formato PDF.")
 
 modo_laboratorio = False
+ruta_firma_sel = "AUTO"
+
 with st.sidebar:
   st.header("🔐 Acceso Laboratorio")
   clave = st.text_input("Clave de Laboratorio:", type="password")
   if clave == "incauca2026":
     modo_laboratorio = True
     st.success("Modo Laboratorio activo")
+
+    catalogo_firmas = obtener_catalogo_firmas()
+    firma_elegida_label = st.selectbox(
+        "✍️ Firma de quien elabora:", list(catalogo_firmas.keys())
+    )
+    ruta_firma_sel = catalogo_firmas[firma_elegida_label]
+
+    st.divider()
     mes_destino = st.text_input("Carpeta Mes (AAAA-MM):", value="2026-11")
     archivos_lotes_up = st.file_uploader(
         "Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
@@ -647,8 +678,8 @@ else:
       else df_certificados[df_certificados["Aprobado"] == True]
   )
 
-# Barra superior: Mes, Firma de quien elabora y Buscador de lote
-col_f1, col_f2, col_f3 = st.columns([1, 1.5, 1.5])
+# Barra superior limpia para el cliente: Solo Mes y Buscador de Lote
+col_f1, col_f2 = st.columns([1, 2])
 with col_f1:
   meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
   if not meses_disp:
@@ -656,14 +687,8 @@ with col_f1:
     st.stop()
   mes_sel = st.selectbox("📅 Seleccionar Mes:", meses_disp)
 with col_f2:
-  catalogo_firmas = obtener_catalogo_firmas()
-  firma_elegida_label = st.selectbox(
-      "✍️ Firma de quien elabora:", list(catalogo_firmas.keys())
-  )
-  ruta_firma_sel = catalogo_firmas[firma_elegida_label]
-with col_f3:
   busqueda_lote = st.text_input(
-      "🔍 Buscar por lote (opcional):",
+      "🔍 Buscar por número de lote (opcional):",
       placeholder="Ej. 79171 o 400030",
   ).strip()
 
@@ -686,7 +711,7 @@ else:
     )
     with cols_lineas[i]:
       if st.button(
-          f"{info['icono']} {nombre_linea}\n({conteo} aprobados)",
+          f"{info['icono']} {nombre_linea}\n({conteo} disponibles)",
           use_container_width=True,
           type=(
               "primary"
@@ -709,44 +734,28 @@ else:
   pres_sel = st.selectbox("Elige el código de presentación:", presentaciones)
   df_filtrado = df_linea[df_linea["Embalaje"] == pres_sel]
 
-st.subheader("3️⃣ Certificados Diarios Ponderados:")
+st.subheader("3️⃣ Certificados Disponibles:")
 
 for idx, row in df_filtrado.iterrows():
   with st.container(border=True):
-    c1, c2, c3, c4 = st.columns([2, 3, 2, 2])
+    c1, c2, c3 = st.columns([2, 4, 2])
     c1.markdown(
         f"**📅 Fecha:** {datetime.strptime(row['Fecha_Clean'], '%Y-%m-%d').strftime('%d/%m/%Y')}\n\n"
         f"**📦 Código:** `{row['Codigo_Emb']}`"
     )
     c2.markdown(
         f"**🔢 Lotes del día:** `{row['Rango_Lote']}`\n\n"
-        f"**⚖️ Producción total:** **{row['Cant_Total']} QQ** ({row['Turnos_Dia']} turnos)"
+        f"**⚖️ Producción total:** **{row['Cant_Total']} QQ**"
     )
 
-    col_pol = [
-        c
-        for c in row.index
-        if c.startswith("Pol.") and pd.notna(row[c]) and row[c] != ""
-    ]
-    col_color = [
-        c
-        for c in row.index
-        if c.startswith("Color") and pd.notna(row[c]) and row[c] != ""
-    ]
-    pol_txt = f"{float(row[col_pol[0]]):.2f} °Z" if col_pol else "-"
-    color_txt = f"{round(float(row[col_color[0]]))} UI" if col_color else "-"
-    c3.markdown(
-        f"**📊 Pol. Ponderada:** {pol_txt}\n\n**🎨 Color Ponderado:** {color_txt}"
-    )
-
-    with c4:
+    with c3:
       if not row["Aprobado"]:
         st.error(f"🚫 No generado:\n{row['Motivo_Rechazo']}")
       else:
         key_btn = f"btn_{row['Fecha_Clean']}_{row['Codigo_Emb']}_{idx}"
         if st.button("📄 Generar PDF", key=key_btn, use_container_width=True):
           try:
-            with st.spinner("Generando PDF ponderado..."):
+            with st.spinner("Generando certificado PDF..."):
               ruta_pdf = generar_certificado_pdf(row.to_dict(), ruta_firma_sel)
             with open(ruta_pdf, "rb") as f_pdf:
               st.download_button(
