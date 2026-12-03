@@ -135,6 +135,22 @@ def buscar_plantilla_real(info_linea):
       f" servidor: {candidatos}"
   )
 
+def obtener_catalogo_firmas():
+  todas = sorted(glob.glob("firmas/*.*"))
+  catalogo = {"Automática (según Excel)": "AUTO"}
+  for ruta in todas:
+    nombre_base = os.path.basename(ruta)
+    if "reviso" in nombre_base.lower() or "default" in nombre_base.lower():
+      continue
+    etiqueta = (
+        os.path.splitext(nombre_base)[0]
+        .replace("_", " ")
+        .replace("-", " ")
+        .title()
+    )
+    catalogo[etiqueta] = ruta
+  return catalogo
+
 def normalizar_nombre_archivo(texto):
   texto = str(texto).replace("Emitido por:", "").strip().lower()
   texto = (
@@ -456,7 +472,7 @@ def cargar_y_ponderar_datos():
 # ==============================================================================
 # 4. GENERADOR DE PDF INDIVIDUAL AL HACER CLIC
 # ==============================================================================
-def generar_certificado_pdf(datos_cert):
+def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
   linea = datos_cert["Linea"]
   info_linea = CONFIG_LINEAS[linea]
   ruta_plantilla = buscar_plantilla_real(info_linea)
@@ -497,20 +513,39 @@ def generar_certificado_pdf(datos_cert):
           hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
       )
 
+  # --- SELECCIÓN MANUAL O AUTOMÁTICA DE FIRMAS ---
   os.makedirs("temp_pdf", exist_ok=True)
-  nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
   todas_firmas = glob.glob("firmas/*.*")
-  ruta_f_elab = next(
-      (f for f in todas_firmas if nombre_firma in os.path.basename(f).lower()),
-      next(
-          (f for f in todas_firmas if "default" in os.path.basename(f).lower()),
-          None,
-      ),
-  )
+
+  if ruta_firma_manual != "AUTO" and os.path.exists(ruta_firma_manual):
+    ruta_f_elab = ruta_firma_manual
+  else:
+    nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
+    firmas_analistas = [
+        f for f in todas_firmas if "reviso" not in os.path.basename(f).lower()
+    ]
+    palabras_analista = [p for p in nombre_firma.split("_") if len(p) > 2]
+    ruta_f_elab = next(
+        (
+            f
+            for f in firmas_analistas
+            if nombre_firma in os.path.basename(f).lower()
+        ),
+        next(
+            (
+                f
+                for f in firmas_analistas
+                if any(
+                    p in os.path.basename(f).lower() for p in palabras_analista
+                )
+            ),
+            firmas_analistas[0] if firmas_analistas else None,
+        ),
+    )
 
   if ruta_f_elab and os.path.exists(ruta_f_elab):
     f_lista = preparar_firma(
-        ruta_f_elab, f"temp_pdf/rec_{nombre_firma}.png", 170
+        ruta_f_elab, f"temp_pdf/rec_{os.path.basename(ruta_f_elab)}.png", 170
     )
     hoja.add_image(XLImage(f_lista), "B40")
 
@@ -562,9 +597,7 @@ with st.sidebar:
   if clave == "incauca2026":
     modo_laboratorio = True
     st.success("Modo Laboratorio activo")
-    mes_destino = st.text_input(
-        "Carpeta Mes (AAAA-MM):", value="2026-11"
-    )
+    mes_destino = st.text_input("Carpeta Mes (AAAA-MM):", value="2026-11")
     archivos_lotes_up = st.file_uploader(
         "Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
     )
@@ -614,7 +647,8 @@ else:
       else df_certificados[df_certificados["Aprobado"] == True]
   )
 
-col_f1, col_f2 = st.columns([1, 2])
+# Barra superior: Mes, Firma de quien elabora y Buscador de lote
+col_f1, col_f2, col_f3 = st.columns([1, 1.5, 1.5])
 with col_f1:
   meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
   if not meses_disp:
@@ -622,8 +656,14 @@ with col_f1:
     st.stop()
   mes_sel = st.selectbox("📅 Seleccionar Mes:", meses_disp)
 with col_f2:
+  catalogo_firmas = obtener_catalogo_firmas()
+  firma_elegida_label = st.selectbox(
+      "✍️ Firma de quien elabora:", list(catalogo_firmas.keys())
+  )
+  ruta_firma_sel = catalogo_firmas[firma_elegida_label]
+with col_f3:
   busqueda_lote = st.text_input(
-      "🔍 Buscar por número de lote específico (opcional):",
+      "🔍 Buscar por lote (opcional):",
       placeholder="Ej. 79171 o 400030",
   ).strip()
 
@@ -683,8 +723,16 @@ for idx, row in df_filtrado.iterrows():
         f"**⚖️ Producción total:** **{row['Cant_Total']} QQ** ({row['Turnos_Dia']} turnos)"
     )
 
-    col_pol = [c for c in row.index if c.startswith("Pol.") and pd.notna(row[c]) and row[c] != ""]
-    col_color = [c for c in row.index if c.startswith("Color") and pd.notna(row[c]) and row[c] != ""]
+    col_pol = [
+        c
+        for c in row.index
+        if c.startswith("Pol.") and pd.notna(row[c]) and row[c] != ""
+    ]
+    col_color = [
+        c
+        for c in row.index
+        if c.startswith("Color") and pd.notna(row[c]) and row[c] != ""
+    ]
     pol_txt = f"{float(row[col_pol[0]]):.2f} °Z" if col_pol else "-"
     color_txt = f"{round(float(row[col_color[0]]))} UI" if col_color else "-"
     c3.markdown(
@@ -699,7 +747,7 @@ for idx, row in df_filtrado.iterrows():
         if st.button("📄 Generar PDF", key=key_btn, use_container_width=True):
           try:
             with st.spinner("Generando PDF ponderado..."):
-              ruta_pdf = generar_certificado_pdf(row.to_dict())
+              ruta_pdf = generar_certificado_pdf(row.to_dict(), ruta_firma_sel)
             with open(ruta_pdf, "rb") as f_pdf:
               st.download_button(
                   label="⬇️ Descargar PDF",
