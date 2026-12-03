@@ -1,6 +1,7 @@
 from copy import copy
 from datetime import datetime, time
 import glob
+import json
 import os
 import re
 import subprocess
@@ -99,9 +100,59 @@ CONFIG_LINEAS = {
     },
 }
 
+RUTA_REGISTRO_FIRMAS = "datos/asignacion_firmas.json"
+
 # ==============================================================================
-# 2. FUNCIONES AUXILIARES DE LIMPIEZA, TURNOS, PLANTILLAS Y FIRMAS
+# 2. FUNCIONES DE REGISTRO DE FIRMAS POR DÍA Y AUXILIARES
 # ==============================================================================
+def cargar_asignacion_firmas():
+  if os.path.exists(RUTA_REGISTRO_FIRMAS):
+    try:
+      with open(RUTA_REGISTRO_FIRMAS, "r", encoding="utf-8") as f:
+        return json.load(f)
+    except Exception:
+      return {}
+  return {}
+
+def guardar_asignacion_firmas(fechas_lista, ruta_firma):
+  if ruta_firma == "AUTO" or not fechas_lista:
+    return
+  os.makedirs("datos", exist_ok=True)
+  registro = cargar_asignacion_firmas()
+  for f in set(fechas_lista):
+    registro[f] = ruta_firma
+  with open(RUTA_REGISTRO_FIRMAS, "w", encoding="utf-8") as out:
+    json.dump(registro, out, indent=2)
+
+def extraer_fechas_de_excel(ruta_excel):
+  fechas = set()
+  try:
+    df_raw = pd.read_excel(ruta_excel, header=None)
+    for _, row in df_raw.iterrows():
+      for val in row.values:
+        if pd.isna(val):
+          continue
+        if isinstance(val, (datetime, pd.Timestamp)):
+          fechas.add(val.strftime("%Y-%m-%d"))
+        else:
+          txt = str(val).strip()
+          m_lote = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", txt)
+          if m_lote:
+            fechas.add(
+                datetime.strptime(m_lote.group(1), "%d/%m/%Y").strftime(
+                    "%Y-%m-%d"
+                )
+            )
+          elif re.match(r"^\d{2}/\d{2}/\d{4}$", txt):
+            fechas.add(
+                datetime.strptime(txt, "%d/%m/%Y").strftime("%Y-%m-%d")
+            )
+          elif re.match(r"^\d{4}-\d{2}-\d{2}", txt):
+            fechas.add(txt[:10])
+  except Exception:
+    pass
+  return list(fechas)
+
 def buscar_plantilla_real(info_linea):
   if os.path.exists(info_linea["plantilla"]):
     return info_linea["plantilla"]
@@ -131,13 +182,12 @@ def buscar_plantilla_real(info_linea):
       return f
 
   raise FileNotFoundError(
-      f"No se encontró plantilla para {clave}. Archivos disponibles en el"
-      f" servidor: {candidatos}"
+      f"No se encontró plantilla para {clave}. Archivos disponibles: {candidatos}"
   )
 
 def obtener_catalogo_firmas():
   todas = sorted(glob.glob("firmas/*.*"))
-  catalogo = {"Automática (según Excel)": "AUTO"}
+  catalogo = {"Automática (según Excel / Registro)": "AUTO"}
   for ruta in todas:
     nombre_base = os.path.basename(ruta)
     if "reviso" in nombre_base.lower() or "default" in nombre_base.lower():
@@ -464,7 +514,6 @@ def cargar_y_ponderar_datos():
 
   df_res = pd.DataFrame(certificados_diarios)
   if not df_res.empty:
-    # Asignar consecutivo anual ordenando cronológicamente desde el 4 de enero de cada año
     df_res = df_res.sort_values(
         by=["Fecha_Clean", "Codigo_Emb"], ascending=[True, True]
     ).reset_index(drop=True)
@@ -472,15 +521,15 @@ def cargar_y_ponderar_datos():
     contadores_anio = {}
     for i, r in df_res.iterrows():
       dt_f = datetime.strptime(r["Fecha_Clean"], "%Y-%m-%d")
-      # Inicia el 4 de enero de 2027 y se renueva cada 4 de enero
       if dt_f >= datetime(2027, 1, 4):
-        anio_ciclo = dt_f.year if (dt_f.month > 1 or dt_f.day >= 4) else dt_f.year - 1
+        anio_ciclo = (
+            dt_f.year if (dt_f.month > 1 or dt_f.day >= 4) else dt_f.year - 1
+        )
         contadores_anio[anio_ciclo] = contadores_anio.get(anio_ciclo, 0) + 1
         df_res.at[i, "Consecutivo_Anual"] = (
             f"{anio_ciclo} - {contadores_anio[anio_ciclo]:03d}"
         )
 
-    # Ordenar de más reciente a más antiguo para mostrar en pantalla
     df_res = df_res.sort_values(
         by=["Fecha_Clean", "Codigo_Emb"], ascending=[False, True]
     ).reset_index(drop=True)
@@ -505,7 +554,6 @@ def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
       "%d/%m/%Y %H:%M"
   )
 
-  # Consecutivo: vacío hasta el 3 de enero de 2027; automático desde el 4 de enero
   consecutivo_txt = datos_cert.get("Consecutivo_Anual", "")
   if consecutivo_txt:
     escribir_celda(hoja, "G2", consecutivo_txt, negrilla=True)
@@ -537,12 +585,17 @@ def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
           hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
       )
 
-  # --- SELECCIÓN MANUAL (LABORATORIO) O AUTOMÁTICA (CLIENTES) DE FIRMAS ---
+  # --- PRIORIDAD DE FIRMA: 1) Manual actual, 2) Registro del día, 3) Excel ---
   os.makedirs("temp_pdf", exist_ok=True)
   todas_firmas = glob.glob("firmas/*.*")
+  registro_dias = cargar_asignacion_firmas()
+  fecha_cert = datos_cert["Fecha_Clean"]
 
+  ruta_f_elab = None
   if ruta_firma_manual != "AUTO" and os.path.exists(ruta_firma_manual):
     ruta_f_elab = ruta_firma_manual
+  elif fecha_cert in registro_dias and os.path.exists(registro_dias[fecha_cert]):
+    ruta_f_elab = registro_dias[fecha_cert]
   else:
     nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
     firmas_analistas = [
@@ -623,11 +676,12 @@ with st.sidebar:
 
     catalogo_firmas = obtener_catalogo_firmas()
     firma_elegida_label = st.selectbox(
-        "✍️ Firma de quien elabora:", list(catalogo_firmas.keys())
+        "✍️ Firma del analista en turno:", list(catalogo_firmas.keys())
     )
     ruta_firma_sel = catalogo_firmas[firma_elegida_label]
 
     st.divider()
+    st.subheader("📤 Cargar Excel del Día")
     mes_destino = st.text_input("Carpeta Mes (AAAA-MM):", value="2026-11")
     archivos_lotes_up = st.file_uploader(
         "Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
@@ -635,18 +689,47 @@ with st.sidebar:
     archivos_an_up = st.file_uploader(
         "Subir Excel de Análisis", type=["xlsx"], accept_multiple_files=True
     )
-    if st.button("Guardar y Actualizar Portal"):
+    if st.button("Guardar y Actualizar Portal", use_container_width=True):
       os.makedirs(f"datos/lotes/{mes_destino}", exist_ok=True)
       os.makedirs(f"datos/analisis/{mes_destino}", exist_ok=True)
+      fechas_actualizadas = list()
+
       for f in archivos_lotes_up:
-        with open(f"datos/lotes/{mes_destino}/{f.name}", "wb") as out:
+        ruta_guardada = f"datos/lotes/{mes_destino}/{f.name}"
+        with open(ruta_guardada, "wb") as out:
           out.write(f.getbuffer())
+        fechas_actualizadas.extend(extraer_fechas_de_excel(ruta_guardada))
+
       for f in archivos_an_up:
-        with open(f"datos/analisis/{mes_destino}/{f.name}", "wb") as out:
+        ruta_guardada = f"datos/analisis/{mes_destino}/{f.name}"
+        with open(ruta_guardada, "wb") as out:
           out.write(f.getbuffer())
+        fechas_actualizadas.extend(extraer_fechas_de_excel(ruta_guardada))
+
+      # Vincular la firma elegida a todos los días contenidos en los archivos subidos
+      if ruta_firma_sel != "AUTO" and fechas_actualizadas:
+        guardar_asignacion_firmas(fechas_actualizadas, ruta_firma_sel)
+
       st.cache_data.clear()
-      st.success("¡Archivos actualizados!")
+      st.success(
+          f"¡Actualizado! Firma vinculada a {len(set(fechas_actualizadas))} día(s)."
+      )
       st.rerun()
+
+    st.divider()
+    st.subheader("🖋️ Asignar Firma a un Día")
+    fecha_manual = st.date_input("Fecha de producción:")
+    if st.button("Fijar firma para esta fecha", use_container_width=True):
+      if ruta_firma_sel == "AUTO":
+        st.warning("Selecciona primero un analista arriba.")
+      else:
+        guardar_asignacion_firmas(
+            [fecha_manual.strftime("%Y-%m-%d")], ruta_firma_sel
+        )
+        st.success(
+            f"Firma de {firma_elegida_label} fijada para el"
+            f" {fecha_manual.strftime('%d/%m/%Y')}."
+        )
 
 df_certificados, errores_lectura = cargar_y_ponderar_datos()
 
