@@ -110,11 +110,15 @@ def normalizar_nombre_archivo(texto):
 def extraer_codigo_embalaje(texto_embalaje):
   texto = str(texto_embalaje).strip()
   if " - " in texto:
-    return texto.split(" - ").strip()
-  partes = texto.split("-")
-  if len(partes) > 1 and partes.strip() == "Q":
-    return f"{partes.strip()}-{partes.strip()}"
-  return partes.strip()
+    primero, _ = texto.split(" - ", 1)
+    return primero.strip()
+  if "-" in texto:
+    primero, resto = texto.split("-", 1)
+    if primero.strip() == "Q":
+      segunda = resto.split("-", 1)[0] if "-" in resto else resto
+      return f"Q-{segunda.strip()}"
+    return primero.strip()
+  return texto
 
 def clasificar_linea(codigo_emb):
   for linea, info in CONFIG_LINEAS.items():
@@ -138,7 +142,7 @@ def limpiar_hora(valor):
 def obtener_turno(hora_hhmm):
   if not hora_hhmm or ":" not in hora_hhmm:
     return 1
-  hora_str, _ = hora_hhmm.split(":")
+  hora_str, _ = hora_hhmm.split(":", 1)
   h = int(hora_str)
   if 6 <= h < 14:
     return 1
@@ -317,9 +321,9 @@ def cargar_y_ponderar_datos():
                 compuestas_dia["Turno"] == row_c["Turno"]
             ]
             fuente = (
-                comp_turno.iloc
+                comp_turno.iloc[0]
                 if not comp_turno.empty
-                else compuestas_dia.iloc
+                else compuestas_dia.iloc[0]
             )
             for _, col_excel, _, _, _ in info_linea["celdas"]:
               val_actual = pd.to_numeric(
@@ -338,11 +342,11 @@ def cargar_y_ponderar_datos():
 
     analistas_validos = cruce["Analista_Firma"].dropna().tolist()
     analista_dia = (
-        analistas_validos if analistas_validos else "default_elaboro"
+        analistas_validos[0] if analistas_validos else "default_elaboro"
     )
 
-    primer_emb = grupo["Embalaje"].tolist()
-    primer_prod = grupo["Producto"].tolist()
+    primer_emb = grupo["Embalaje"].tolist()[0]
+    primer_prod = grupo["Producto"].tolist()[0]
 
     registro_cert = {
         "Mes": fecha[:7],
@@ -383,7 +387,7 @@ def cargar_y_ponderar_datos():
 
       if valor_pond is not None and pd.notna(valor_pond):
         registro_cert[col_excel] = valor_pond
-        decimales = 0 if "." not in fmt_num else len(fmt_num.split(".")[1])
+        decimales = 0 if "." not in fmt_num else len(fmt_num.split(".", 1)[1])
         val_redondeado = round(float(valor_pond), decimales)
         if req_min is not None and val_redondeado < req_min:
           fallos_especificacion.append(
@@ -642,8 +646,8 @@ for idx, row in df_filtrado.iterrows():
 
     col_pol = [c for c in row.index if c.startswith("Pol.") and row[c] != ""]
     col_color = [c for c in row.index if c.startswith("Color") and row[c] != ""]
-    pol_txt = f"{float(row[col_pol]):.2f} °Z" if col_pol else "-"
-    color_txt = f"{round(float(row[col_color]))} UI" if col_color else "-"
+    pol_txt = f"{float(row[col_pol[0]]):.2f} °Z" if col_pol else "-"
+    color_txt = f"{round(float(row[col_color[0]]))} UI" if col_color else "-"
     c3.markdown(
         f"**📊 Pol. Ponderada:** {pol_txt}\n\n**🎨 Color Ponderado:** {color_txt}"
     )
