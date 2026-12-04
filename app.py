@@ -1166,13 +1166,12 @@ if modo_laboratorio and tab_aud is not None:
         df_t, _ = leer_excel_analisis_limpio(archivo_test)
         tipo_t, df_res_t = ejecutar_auditoria_dataframe(df_t)
         if tipo_t:
-if "Hora" in df_res_t.columns:
+          if "Hora" in df_res_t.columns:
             df_res_t["Hora"] = df_res_t["Hora"].apply(limpiar_hora)
           if "Fecha" in df_res_t.columns:
             df_res_t["Fecha"] = pd.to_datetime(
                 df_res_t["Fecha"], errors="coerce"
             ).dt.strftime("%d/%m/%Y")
-          err_t = df_res_t[df_res_t["Estado_Auditoria"] != "Muestra OK"]
           err_t = df_res_t[df_res_t["Estado_Auditoria"] != "Muestra OK"]
           st.info(
               f"Archivo detectado como **{tipo_t}** | Total filas:"
@@ -1225,6 +1224,14 @@ if "Hora" in df_res_t.columns:
             df_ver_aud["Estado_Auditoria"] != "Muestra OK"
         ]
 
+      df_limpio_aud = df_ver_aud.copy()
+      if "Fecha_Clean" in df_limpio_aud.columns:
+        df_limpio_aud["Fecha"] = pd.to_datetime(
+            df_limpio_aud["Fecha_Clean"]
+        ).dt.strftime("%d/%m/%Y")
+      if "Hora_Clean" in df_limpio_aud.columns:
+        df_limpio_aud["Hora"] = df_limpio_aud["Hora_Clean"]
+
       def estilo_rev_data(row):
         if row["Estado_Auditoria"] != "Muestra OK":
           return [
@@ -1244,14 +1251,6 @@ if "Hora" in df_res_t.columns:
             for col in row.index
         ]
 
-                df_limpio_aud = df_ver_aud.copy()
-      if "Fecha_Clean" in df_limpio_aud.columns:
-        df_limpio_aud["Fecha"] = pd.to_datetime(
-            df_limpio_aud["Fecha_Clean"]
-        ).dt.strftime("%d/%m/%Y")
-      if "Hora_Clean" in df_limpio_aud.columns:
-        df_limpio_aud["Hora"] = df_limpio_aud["Hora_Clean"]
-
       cols_ocultar = [
           "Fecha_Clean",
           "Hora_Clean",
@@ -1262,8 +1261,6 @@ if "Hora" in df_res_t.columns:
       df_mostrar = df_limpio_aud.drop(
           columns=[c for c in cols_ocultar if c in df_limpio_aud.columns]
       )
-
-
 
       st.dataframe(
           df_mostrar.style.apply(estilo_rev_data, axis=1),
