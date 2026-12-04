@@ -850,378 +850,416 @@ def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
       f"{datos_cert['Rango_Lote']} ({fecha_prod_str} = {fecha_prod_str})",
       negrilla=False,
   )
-  escribir_celda(hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
-)
-escribir_celda(hoja, "C14", lote_fecha_espacios, negrilla=False)
-escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
-for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
-val = datos_cert.get(col_excel)
-if val is not None and pd.notna(val) and val != "":
-val_final = round(float(val)) if fmt_num == "0" else float(val)
-escribir_celda(hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
-)
-os.makedirs("temp_pdf", exist_ok=True)
-todas_firmas = glob.glob("firmas/.")
-registro_dias = cargar_asignacion_firmas()
-fecha_cert = datos_cert["Fecha_Clean"]
-ruta_f_elab = None
-if ruta_firma_manual != "AUTO" and os.path.exists(ruta_firma_manual):
-ruta_f_elab = ruta_firma_manual
-elif fecha_cert in registro_dias and os.path.exists(registro_dias[fecha_cert]):
-ruta_f_elab = registro_dias[fecha_cert]
-else:
-nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
-firmas_analistas = [
-f for f in todas_firmas if "reviso" not in os.path.basename(f).lower()
-]
-palabras_analista = [p for p in nombre_firma.split("_") if len(p) > 2]
-ruta_f_elab = next(
-(
-f
-for f in firmas_analistas
-if nombre_firma in os.path.basename(f).lower()
-),
-next(
-(
-f
-for f in firmas_analistas
-if any(
-p in os.path.basename(f).lower() for p in palabras_analista
-)
-),
-firmas_analistas[0] if firmas_analistas else None,
-),
-)
-if ruta_f_elab and os.path.exists(ruta_f_elab):
-f_lista = preparar_firma(
-ruta_f_elab, f"temp_pdf/rec_{os.path.basename(ruta_f_elab)}.png", 170
-)
-hoja.add_image(XLImage(f_lista), "B40")
-ruta_f_rev = next(
-(f for f in todas_firmas if "reviso" in os.path.basename(f).lower()), None
-)
-if ruta_f_rev and os.path.exists(ruta_f_rev):
-f_rev_lista = preparar_firma(ruta_f_rev, "temp_pdf/rec_reviso.png", 175)
-hoja.add_image(XLImage(f_rev_lista), "G40")
-id_archivo = (
-f"{datos_cert['Codigo_Emb']}{datos_cert['Fecha_Clean']}{datos_cert['Rango_Lote']}"
-)
-id_limpio = re.sub(r"[^A-Za-z0-9_-]", "", id_archivo)
-ext_plantilla = os.path.splitext(ruta_plantilla)[1]
-excel_temp = f"temp_pdf/temp{id_limpio}{ext_plantilla}"
-pdf_final = f"temp_pdf/Certificado_{id_limpio}.pdf"
-wb.save(excel_temp)
-subprocess.run(
-[
-"libreoffice",
-"--headless",
-"--convert-to",
-"pdf",
-"--outdir",
-"temp_pdf",
-excel_temp,
-],
-check=True,
-)
-os.rename(f"temp_pdf/temp_{id_limpio}.pdf", pdf_final)
-os.remove(excel_temp)
-return pdf_final
+  escribir_celda(
+      hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
+  )
+  escribir_celda(hoja, "C14", lote_fecha_espacios, negrilla=False)
+  escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
+
+  for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
+    val = datos_cert.get(col_excel)
+    if val is not None and pd.notna(val) and val != "":
+      val_final = round(float(val)) if fmt_num == "0" else float(val)
+      escribir_celda(
+          hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
+      )
+
+  os.makedirs("temp_pdf", exist_ok=True)
+  todas_firmas = glob.glob("firmas/*.*")
+  registro_dias = cargar_asignacion_firmas()
+  fecha_cert = datos_cert["Fecha_Clean"]
+
+  ruta_f_elab = None
+  if ruta_firma_manual != "AUTO" and os.path.exists(ruta_firma_manual):
+    ruta_f_elab = ruta_firma_manual
+  elif fecha_cert in registro_dias and os.path.exists(
+      registro_dias[fecha_cert]
+  ):
+    ruta_f_elab = registro_dias[fecha_cert]
+  else:
+    nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
+    firmas_analistas = [
+        f for f in todas_firmas if "reviso" not in os.path.basename(f).lower()
+    ]
+    palabras_analista = [p for p in nombre_firma.split("_") if len(p) > 2]
+    ruta_f_elab = next(
+        (
+            f
+            for f in firmas_analistas
+            if nombre_firma in os.path.basename(f).lower()
+        ),
+        next(
+            (
+                f
+                for f in firmas_analistas
+                if any(
+                    p in os.path.basename(f).lower() for p in palabras_analista
+                )
+            ),
+            firmas_analistas[0] if firmas_analistas else None,
+        ),
+    )
+
+  if ruta_f_elab and os.path.exists(ruta_f_elab):
+    f_lista = preparar_firma(
+        ruta_f_elab, f"temp_pdf/rec_{os.path.basename(ruta_f_elab)}.png", 170
+    )
+    hoja.add_image(XLImage(f_lista), "B40")
+
+  ruta_f_rev = next(
+      (f for f in todas_firmas if "reviso" in os.path.basename(f).lower()), None
+  )
+  if ruta_f_rev and os.path.exists(ruta_f_rev):
+    f_rev_lista = preparar_firma(ruta_f_rev, "temp_pdf/rec_reviso.png", 175)
+    hoja.add_image(XLImage(f_rev_lista), "G40")
+
+  id_archivo = (
+      f"{datos_cert['Codigo_Emb']}_{datos_cert['Fecha_Clean']}_{datos_cert['Rango_Lote']}"
+  )
+  id_limpio = re.sub(r"[^A-Za-z0-9_-]", "_", id_archivo)
+  ext_plantilla = os.path.splitext(ruta_plantilla)[1]
+  excel_temp = f"temp_pdf/temp_{id_limpio}{ext_plantilla}"
+  pdf_final = f"temp_pdf/Certificado_{id_limpio}.pdf"
+
+  wb.save(excel_temp)
+  subprocess.run(
+      [
+          "libreoffice",
+          "--headless",
+          "--convert-to",
+          "pdf",
+          "--outdir",
+          "temp_pdf",
+          excel_temp,
+      ],
+      check=True,
+  )
+  os.rename(f"temp_pdf/temp_{id_limpio}.pdf", pdf_final)
+  os.remove(excel_temp)
+  return pdf_final
 st.title("🌿 Portal de Certificados de Calidad - Incauca S.A.")
 st.caption("Consulta y descarga de certificados de calidad en formato PDF.")
+
 modo_laboratorio = False
 ruta_firma_sel = "AUTO"
-with st.sidebar:
-st.header("🔐 Acceso Laboratorio")
-clave = st.text_input("Clave de Laboratorio:", type="password")
-if clave == "incauca2026":
-modo_laboratorio = True
-st.success("Modo Laboratorio activo")
-catalogo_firmas = obtener_catalogo_firmas()
-firma_elegida_label = st.selectbox(
-"✍️ Firma del analista en turno:", list(catalogo_firmas.keys())
-)
-ruta_firma_sel = catalogo_firmas[firma_elegida_label]
-st.divider()
-st.subheader("📤 Cargar Excel del Día")
-mes_destino = st.text_input(
-"Carpeta Mes (AAAA-MM):", value=datetime.now().strftime("%Y-%m")
-)
-archivos_lotes_up = st.file_uploader(
-"Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
-)
-archivos_an_up = st.file_uploader(
-"Subir Excel de Análisis", type=["xlsx"], accept_multiple_files=True
-)
-if st.button("Guardar y Actualizar Portal", use_container_width=True):
-os.makedirs(f"datos/lotes/{mes_destino}", exist_ok=True)
-os.makedirs(f"datos/analisis/{mes_destino}", exist_ok=True)
-fechas_actualizadas = list()
-for f in archivos_lotes_up:
-ruta_guardada = f"datos/lotes/{mes_destino}/{f.name}"
-with open(ruta_guardada, "wb") as out:
-out.write(f.getbuffer())
-fechas_actualizadas.extend(extraer_fechas_de_excel(ruta_guardada))
-for f in archivos_an_up:
-ruta_guardada = f"datos/analisis/{mes_destino}/{f.name}"
-with open(ruta_guardada, "wb") as out:
-out.write(f.getbuffer())
-fechas_actualizadas.extend(extraer_fechas_de_excel(ruta_guardada))
-if ruta_firma_sel != "AUTO" and fechas_actualizadas:
-guardar_asignacion_firmas(fechas_actualizadas, ruta_firma_sel)
-st.cache_data.clear()
-st.success(
-f"¡Actualizado! Firma vinculada a {len(set(fechas_actualizadas))} día(s)."
-)
-st.rerun()
-st.divider()
-st.subheader("🖋️ Asignar Firma a un Día")
-fecha_manual = st.date_input("Fecha de producción:")
-if st.button("Fijar firma para esta fecha", use_container_width=True):
-if ruta_firma_sel == "AUTO":
-st.warning("Selecciona primero un analista arriba.")
-else:
-guardar_asignacion_firmas(
-[fecha_manual.strftime("%Y-%m-%d")], ruta_firma_sel
-)
-st.success(
-f"Firma de {firma_elegida_label} fijada para el"
-f" {fecha_manual.strftime('%d/%m/%Y')}."
-)
-df_certificados, df_auditoria_global, errores_lectura = cargar_y_ponderar_datos()
-if errores_lectura and modo_laboratorio:
-for err in errores_lectura:
-st.warning(err)
-if modo_laboratorio:
-tab_certs, tab_aud = st.tabs(
-["📄 Certificados y Descarga", "🔍 Auditoría de Datos (Rev_data)"]
-)
-else:
-tab_certs = st.container()
-tab_aud = None
-with tab_certs:
-if df_certificados.empty:
-archivos_l = glob.glob("datos/lotes//*.xlsx", recursive=True)
-archivos_a = glob.glob("datos/analisis//*.xlsx", recursive=True)
-st.info(
-f"Archivos detectados actualmente -> Lotes: {len(archivos_l)} |"
-f" Análisis: {len(archivos_a)}. Sube ambos grupos desde el panel"
-" izquierdo o en GitHub."
-)
-else:
-if not modo_laboratorio:
-df_visible = df_certificados[df_certificados["Aprobado"] == True]
-else:
-ver_bloqueados = st.checkbox(
-"👁️ Mostrar también lotes bloqueados (sin compuesta o fuera de"
-" requisito)",
-value=True,
-)
-df_visible = (
-df_certificados
-if ver_bloqueados
-else df_certificados[df_certificados["Aprobado"] == True]
-)
-col_f1, col_f2 = st.columns([1, 2])
-with col_f1:
-meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
-if not meses_disp:
-st.warning("No hay certificados aprobados disponibles.")
-else:
-mes_sel = st.selectbox("📅 Seleccionar Mes:", meses_disp)
-with col_f2:
-busqueda_lote = st.text_input(
-"🔍 Buscar por número de lote (opcional):",
-placeholder="Ej. 79171 o 400030",
-).strip()
-if meses_disp:
-df_mes = df_visible[df_visible["Mes"] == mes_sel]
-if busqueda_lote:
-df_filtrado = df_mes[
-df_mes["Rango_Lote"].str.contains(
-busqueda_lote, case=False, na=False
-)
-]
-st.subheader(f"Resultados de búsqueda para '{busqueda_lote}':")
-else:
-st.subheader("1️⃣ Selecciona el Tipo de Azúcar:")
-if "linea_sel" not in st.session_state:
-st.session_state["linea_sel"] = "Crudo Seco"
-cols_lineas = st.columns(len(CONFIG_LINEAS))
-for i, (nombre_linea, info) in enumerate(CONFIG_LINEAS.items()):
-conteo = len(
-df_mes[
-(df_mes["Linea"] == nombre_linea)
-& (df_mes["Aprobado"] == True)
-]
-)
-with cols_lineas[i]:
-if st.button(
-f"{info['icono']} {nombre_linea}\n({conteo} disponibles)",
-use_container_width=True,
-type=(
-"primary"
-if st.session_state["linea_sel"] == nombre_linea
-else "secondary"
-),
-):
-st.session_state["linea_sel"] = nombre_linea
-st.rerun()
-linea_activa = st.session_state["linea_sel"]
-df_linea = df_mes[df_mes["Linea"] == linea_activa]
-st.subheader(f"2️⃣ Presentaciones disponibles en {linea_activa}:")
-presentaciones = sorted(df_linea["Embalaje"].unique())
-if not presentaciones:
-st.warning(
-f"No hay lotes registrados para {linea_activa} en {mes_sel}."
-)
-df_filtrado = pd.DataFrame()
-else:
-pres_sel = st.selectbox(
-"Elige el código de presentación:", presentaciones
-)
-df_filtrado = df_linea[df_linea["Embalaje"] == pres_sel]
-if not df_filtrado.empty:
-st.subheader("3️⃣ Certificados Disponibles:")
-for idx, row in df_filtrado.iterrows():
-with st.container(border=True):
-c1, c2, c3 = st.columns([2, 4, 2])
-c1.markdown(
-f"📅 Fecha: {datetime.strptime(row['Fecha_Clean'], '%Y-%m-%d').strftime('%d/%m/%Y')}\n\n"
-f"📦 Código: {row['Codigo_Emb']}"
-)
-c2.markdown(
-f"🔢 Lotes del día: {row['Rango_Lote']}\n\n"
-f"⚖️ Producción total: {row['Cant_Total']} QQ"
-)
-with c3:
-if not row["Aprobado"]:
-st.error(f"🚫 No generado:\n{row['Motivo_Rechazo']}")
-else:
-key_btn = f"btn_{row['Fecha_Clean']}{row['Codigo_Emb']}{idx}"
-if st.button(
-"📄 Generar PDF", key=key_btn, use_container_width=True
-):
-try:
-with st.spinner("Generando certificado PDF..."):
-ruta_pdf = generar_certificado_pdf(
-row.to_dict(), ruta_firma_sel
-)
-with open(ruta_pdf, "rb") as f_pdf:
-st.download_button(
-label="⬇️ Descargar PDF",
-data=f_pdf,
-file_name=os.path.basename(ruta_pdf),
-mime="application/pdf",
-key=f"dl_{key_btn}",
-use_container_width=True,
-)
-except Exception as e:
-st.error(f"Error: {e}")
-if modo_laboratorio and tab_aud is not None:
-with tab_aud:
-st.subheader("🔍 Auditoría de Calidad de Datos (Rev_data)")
-st.write(
-"Revisión automática de rangos críticos, campos obligatorios y reglas"
-" de muestra compuesta antes de certificar."
-)
-with st.expander("⚡ Auditar un archivo Excel rápido (sin publicarlo)"):
-archivo_test = st.file_uploader(
-"Selecciona el archivo exportado de Biosalc/SAP:",
-type=["xlsx"],
-key="aud_rapida",
-)
-if archivo_test:
-df_t, _ = leer_excel_analisis_limpio(archivo_test)
-tipo_t, df_res_t = ejecutar_auditoria_dataframe(df_t)
-if tipo_t:
-err_t = df_res_t[df_res_t["Estado_Auditoria"] != "Muestra OK"]
-st.info(
-f"Archivo detectado como {tipo_t} | Total filas:"
-f" {len(df_res_t)} | Con observaciones: {len(err_t)}"
-)
-st.dataframe(
-err_t if not err_t.empty else df_res_t, use_container_width=True
-)
-else:
-st.error("No se reconocieron las columnas de análisis en este archivo.")
-st.divider()
-if df_auditoria_global.empty:
-st.info("No hay archivos de análisis cargados para auditar.")
-else:
-col_a1, col_a2, col_a3 = st.columns([1.5, 1.5, 2])
-with col_a1:
-tipos_disp = ["Todos"] + sorted(
-df_auditoria_global["Tipo_Azucar"].unique().tolist()
-)
-tipo_aud_sel = st.selectbox("Filtrar por Tipo de Azúcar:", tipos_disp)
-with col_a2:
-solo_errores = st.checkbox(
-"🚨 Mostrar solo filas con observaciones", value=True
-)
-with col_a3:
-total_filas_aud = len(df_auditoria_global)
-total_err_aud = len(
-df_auditoria_global[
-df_auditoria_global["Estado_Auditoria"] != "Muestra OK"
-]
-)
-st.metric(
-"Resumen General de Muestras",
-f"{total_filas_aud - total_err_aud} OK / {total_filas_aud} Total",
-delta=(
-f"-{total_err_aud} con observaciones"
-if total_err_aud > 0
-else "0 errores"
-),
-delta_color="inverse",
-)
-df_ver_aud = df_auditoria_global.copy()
-if tipo_aud_sel != "Todos":
-df_ver_aud = df_ver_aud[df_ver_aud["Tipo_Azucar"] == tipo_aud_sel]
-if solo_errores:
-df_ver_aud = df_ver_aud[
-df_ver_aud["Estado_Auditoria"] != "Muestra OK"
-]
-def estilo_rev_data(row):
-if row["Estado_Auditoria"] != "Muestra OK":
-return [
-(
-"background-color: #FFFFCC; color: #CC0000; font-weight: bold"
-if col == "Estado_Auditoria"
-else "background-color: #FFFFCC; color: #000000"
-)
-for col in row.index
-]
-return [
-(
-"color: #008000; font-weight: bold"
-if col == "Estado_Auditoria"
-else ""
-)
-for col in row.index
-]
-cols_ocultar = [
-"Fecha_Clean",
-"Hora_Clean",
-"Turno",
-"Analista_Firma",
-"Tipo_Analisis",
-]
-df_mostrar = df_ver_aud.drop(
-columns=[c for c in cols_ocultar if c in df_ver_aud.columns]
-)
-st.dataframe(
-df_mostrar.style.apply(estilo_rev_data, axis=1),
-use_container_width=True,
-height=450,
-)
-buffer_excel = io.BytesIO()
-with pd.ExcelWriter(buffer_excel, engine="openpyxl") as writer:
-df_mostrar.to_excel(writer, sheet_name="Rev_data", index=False)
-st.download_button(
-label="📥 Descargar Reporte Rev_data en Excel",
-data=buffer_excel.getvalue(),
-file_name=f"Auditoria_Rev_data_{datetime.now().strftime('%Y%m%d')}.xlsx",
-mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-)
 
+with st.sidebar:
+  st.header("🔐 Acceso Laboratorio")
+  clave = st.text_input("Clave de Laboratorio:", type="password")
+  if clave == "incauca2026":
+    modo_laboratorio = True
+    st.success("Modo Laboratorio activo")
+
+    catalogo_firmas = obtener_catalogo_firmas()
+    firma_elegida_label = st.selectbox(
+        "✍️ Firma del analista en turno:", list(catalogo_firmas.keys())
+    )
+    ruta_firma_sel = catalogo_firmas[firma_elegida_label]
+
+    st.divider()
+    st.subheader("📤 Cargar Excel del Día")
+    mes_destino = st.text_input(
+        "Carpeta Mes (AAAA-MM):", value=datetime.now().strftime("%Y-%m")
+    )
+    archivos_lotes_up = st.file_uploader(
+        "Subir Excel de Lotes", type=["xlsx"], accept_multiple_files=True
+    )
+    archivos_an_up = st.file_uploader(
+        "Subir Excel de Análisis", type=["xlsx"], accept_multiple_files=True
+    )
+    if st.button("Guardar y Actualizar Portal", use_container_width=True):
+      os.makedirs(f"datos/lotes/{mes_destino}", exist_ok=True)
+      os.makedirs(f"datos/analisis/{mes_destino}", exist_ok=True)
+      fechas_actualizadas = list()
+
+      for f in archivos_lotes_up:
+        ruta_guardada = f"datos/lotes/{mes_destino}/{f.name}"
+        with open(ruta_guardada, "wb") as out:
+          out.write(f.getbuffer())
+        fechas_actualizadas.extend(extraer_fechas_de_excel(ruta_guardada))
+
+      for f in archivos_an_up:
+        ruta_guardada = f"datos/analisis/{mes_destino}/{f.name}"
+        with open(ruta_guardada, "wb") as out:
+          out.write(f.getbuffer())
+        fechas_actualizadas.extend(extraer_fechas_de_excel(ruta_guardada))
+
+      if ruta_firma_sel != "AUTO" and fechas_actualizadas:
+        guardar_asignacion_firmas(fechas_actualizadas, ruta_firma_sel)
+
+      st.cache_data.clear()
+      st.success(
+          f"¡Actualizado! Firma vinculada a {len(set(fechas_actualizadas))} día(s)."
+      )
+      st.rerun()
+
+    st.divider()
+    st.subheader("🖋️ Asignar Firma a un Día")
+    fecha_manual = st.date_input("Fecha de producción:")
+    if st.button("Fijar firma para esta fecha", use_container_width=True):
+      if ruta_firma_sel == "AUTO":
+        st.warning("Selecciona primero un analista arriba.")
+      else:
+        guardar_asignacion_firmas(
+            [fecha_manual.strftime("%Y-%m-%d")], ruta_firma_sel
+        )
+        st.success(
+            f"Firma de {firma_elegida_label} fijada para el"
+            f" {fecha_manual.strftime('%d/%m/%Y')}."
+        )
+
+df_certificados, df_auditoria_global, errores_lectura = cargar_y_ponderar_datos()
+
+if errores_lectura and modo_laboratorio:
+  for err in errores_lectura:
+    st.warning(err)
+
+if modo_laboratorio:
+  tab_certs, tab_aud = st.tabs(
+      ["📄 Certificados y Descarga", "🔍 Auditoría de Datos (Rev_data)"]
+  )
+else:
+  tab_certs = st.container()
+  tab_aud = None
+with tab_certs:
+  if df_certificados.empty:
+    archivos_l = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
+    archivos_a = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
+    st.info(
+        f"Archivos detectados -> Lotes: {len(archivos_l)} | Análisis:"
+        f" {len(archivos_a)}. Sube ambos grupos en el panel izquierdo o GitHub."
+    )
+  else:
+    if not modo_laboratorio:
+      df_visible = df_certificados[df_certificados["Aprobado"] == True]
+    else:
+      ver_bloqueados = st.checkbox(
+          "👁️ Mostrar también lotes bloqueados (sin compuesta o fuera de"
+          " requisito)",
+          value=True,
+      )
+      df_visible = (
+          df_certificados
+          if ver_bloqueados
+          else df_certificados[df_certificados["Aprobado"] == True]
+      )
+
+    col_f1, col_f2 = st.columns([1, 2])
+    with col_f1:
+      meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
+      if not meses_disp:
+        st.warning("No hay certificados aprobados disponibles.")
+      else:
+        mes_sel = st.selectbox("📅 Seleccionar Mes:", meses_disp)
+    with col_f2:
+      busqueda_lote = st.text_input(
+          "🔍 Buscar por número de lote (opcional):",
+          placeholder="Ej. 79171 o 400030",
+      ).strip()
+
+    if meses_disp:
+      df_mes = df_visible[df_visible["Mes"] == mes_sel]
+
+      if busqueda_lote:
+        df_filtrado = df_mes[
+            df_mes["Rango_Lote"].str.contains(
+                busqueda_lote, case=False, na=False
+            )
+        ]
+        st.subheader(f"Resultados de búsqueda para '{busqueda_lote}':")
+      else:
+        st.subheader("1️⃣ Selecciona el Tipo de Azúcar:")
+        if "linea_sel" not in st.session_state:
+          st.session_state["linea_sel"] = "Crudo Seco"
+
+        cols_lineas = st.columns(len(CONFIG_LINEAS))
+        for i, (nombre_linea, info) in enumerate(CONFIG_LINEAS.items()):
+          conteo = len(
+              df_mes[
+                  (df_mes["Linea"] == nombre_linea)
+                  & (df_mes["Aprobado"] == True)
+              ]
+          )
+          with cols_lineas[i]:
+            if st.button(
+                f"{info['icono']} {nombre_linea}\n({conteo} disponibles)",
+                use_container_width=True,
+                type=(
+                    "primary"
+                    if st.session_state["linea_sel"] == nombre_linea
+                    else "secondary"
+                ),
+            ):
+              st.session_state["linea_sel"] = nombre_linea
+              st.rerun()
+
+        linea_activa = st.session_state["linea_sel"]
+        df_linea = df_mes[df_mes["Linea"] == linea_activa]
+
+        st.subheader(f"2️⃣ Presentaciones disponibles en {linea_activa}:")
+        presentaciones = sorted(df_linea["Embalaje"].unique())
+        if not presentaciones:
+          st.warning(
+              f"No hay lotes registrados para {linea_activa} en {mes_sel}."
+          )
+          df_filtrado = pd.DataFrame()
+        else:
+          pres_sel = st.selectbox(
+              "Elige el código de presentación:", presentaciones
+          )
+          df_filtrado = df_linea[df_linea["Embalaje"] == pres_sel]
+
+      if not df_filtrado.empty:
+        st.subheader("3️⃣ Certificados Disponibles:")
+        for idx, row in df_filtrado.iterrows():
+          with st.container(border=True):
+            c1, c2, c3 = st.columns([2, 4, 2])
+            c1.markdown(
+                f"**📅 Fecha:** {datetime.strptime(row['Fecha_Clean'], '%Y-%m-%d').strftime('%d/%m/%Y')}\n\n"
+                f"**📦 Código:** `{row['Codigo_Emb']}`"
+            )
+            c2.markdown(
+                f"**🔢 Lotes del día:** `{row['Rango_Lote']}`\n\n"
+                f"**⚖️ Producción total:** **{row['Cant_Total']} QQ**"
+            )
+
+            with c3:
+              if not row["Aprobado"]:
+                st.error(f"🚫 No generado:\n{row['Motivo_Rechazo']}")
+              else:
+                key_btn = f"btn_{row['Fecha_Clean']}_{row['Codigo_Emb']}_{idx}"
+                if st.button(
+                    "📄 Generar PDF", key=key_btn, use_container_width=True
+                ):
+                  try:
+                    with st.spinner("Generando certificado PDF..."):
+                      ruta_pdf = generar_certificado_pdf(
+                          row.to_dict(), ruta_firma_sel
+                      )
+                    with open(ruta_pdf, "rb") as f_pdf:
+                      st.download_button(
+                          label="⬇️ Descargar PDF",
+                          data=f_pdf,
+                          file_name=os.path.basename(ruta_pdf),
+                          mime="application/pdf",
+                          key=f"dl_{key_btn}",
+                          use_container_width=True,
+                      )
+                  except Exception as e:
+                    st.error(f"Error: {e}")
+
+if modo_laboratorio and tab_aud is not None:
+  with tab_aud:
+    st.subheader("🔍 Auditoría de Calidad de Datos (Rev_data)")
+    st.write(
+        "Revisión automática de rangos críticos, campos obligatorios y reglas"
+        " de muestra compuesta antes de certificar."
+    )
+
+    with st.expander("⚡ Auditar un archivo Excel rápido (sin publicarlo)"):
+      archivo_test = st.file_uploader(
+          "Selecciona el archivo exportado de Biosalc/SAP:",
+          type=["xlsx"],
+          key="aud_rapida",
+      )
+      if archivo_test:
+        df_t, _ = leer_excel_analisis_limpio(archivo_test)
+        tipo_t, df_res_t = ejecutar_auditoria_dataframe(df_t)
+        if tipo_t:
+          err_t = df_res_t[df_res_t["Estado_Auditoria"] != "Muestra OK"]
+          st.info(
+              f"Archivo detectado como **{tipo_t}** | Total filas:"
+              f" {len(df_res_t)} | Con observaciones: **{len(err_t)}**"
+          )
+          st.dataframe(
+              err_t if not err_t.empty else df_res_t, use_container_width=True
+          )
+        else:
+          st.error("No se reconocieron las columnas de análisis en este archivo.")
+
+    st.divider()
+
+    if df_auditoria_global.empty:
+      st.info("No hay archivos de análisis cargados para auditar.")
+    else:
+      col_a1, col_a2, col_a3 = st.columns([1.5, 1.5, 2])
+      with col_a1:
+        tipos_disp = ["Todos"] + sorted(
+            df_auditoria_global["Tipo_Azucar"].unique().tolist()
+        )
+        tipo_aud_sel = st.selectbox("Filtrar por Tipo de Azúcar:", tipos_disp)
+      with col_a2:
+        solo_errores = st.checkbox(
+            "🚨 Mostrar solo filas con observaciones", value=True
+        )
+      with col_a3:
+        total_filas_aud = len(df_auditoria_global)
+        total_err_aud = len(
+            df_auditoria_global[
+                df_auditoria_global["Estado_Auditoria"] != "Muestra OK"
+            ]
+        )
+        st.metric(
+            "Resumen General de Muestras",
+            f"{total_filas_aud - total_err_aud} OK / {total_filas_aud} Total",
+            delta=(
+                f"-{total_err_aud} con observaciones"
+                if total_err_aud > 0
+                else "0 errores"
+            ),
+            delta_color="inverse",
+        )
+
+      df_ver_aud = df_auditoria_global.copy()
+      if tipo_aud_sel != "Todos":
+        df_ver_aud = df_ver_aud[df_ver_aud["Tipo_Azucar"] == tipo_aud_sel]
+      if solo_errores:
+        df_ver_aud = df_ver_aud[
+            df_ver_aud["Estado_Auditoria"] != "Muestra OK"
+        ]
+
+      def estilo_rev_data(row):
+        if row["Estado_Auditoria"] != "Muestra OK":
+          return [
+              (
+                  "background-color: #FFFFCC; color: #CC0000; font-weight: bold"
+                  if col == "Estado_Auditoria"
+                  else "background-color: #FFFFCC; color: #000000"
+              )
+              for col in row.index
+          ]
+        return [
+            (
+                "color: #008000; font-weight: bold"
+                if col == "Estado_Auditoria"
+                else ""
+            )
+            for col in row.index
+        ]
+
+      cols_ocultar = [
+          "Fecha_Clean",
+          "Hora_Clean",
+          "Turno",
+          "Analista_Firma",
+          "Tipo_Analisis",
+      ]
+      df_mostrar = df_ver_aud.drop(
+          columns=[c for c in cols_ocultar if c in df_ver_aud.columns]
+      )
+
+      st.dataframe(
+          df_mostrar.style.apply(estilo_rev_data, axis=1),
+          use_container_width=True,
+          height=450,
+      )
+
+      buffer_excel = io.BytesIO()
+      with pd.ExcelWriter(buffer_excel, engine="openpyxl") as writer:
+        df_mostrar.to_excel(writer, sheet_name="Rev_data", index=False)
+      st.download_button(
+          label="📥 Descargar Reporte Rev_data en Excel",
+          data=buffer_excel.getvalue(),
+          file_name=f"Auditoria_Rev_data_{datetime.now().strftime('%Y%m%d')}.xlsx",
+          mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      )
