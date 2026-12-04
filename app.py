@@ -345,6 +345,59 @@ def auditar_fila_blanco(row):
 
 
 def ejecutar_auditoria_dataframe(df_an):
+  cols_excluir = {
+      "Fecha",
+      "Hora",
+      "Fecha_Clean",
+      "Hora_Clean",
+      "Turno",
+      "Analista_Firma",
+      "Tipo_Analisis",
+      "Templa Blanc",
+      "Templa BcoEs",
+      "Templa Crudo",
+  }
+  cols_datos = [c for c in df_an.columns if c not in cols_excluir]
+
+  # Ignorar filas donde ninguna columna de análisis tiene datos registrados
+  if cols_datos:
+    df_filtrado = df_an.dropna(subset=cols_datos, how="all").copy()
+    df_filtrado = df_filtrado[
+        df_filtrado[cols_datos].apply(
+            lambda r: any(str(v).strip() != "" for v in r if pd.notna(v)),
+            axis=1,
+        )
+    ]
+  else:
+    df_filtrado = df_an.copy()
+
+  if df_filtrado.empty:
+    return None, pd.DataFrame()
+
+  if (
+      "Pol. Az.C.S" in df_filtrado.columns
+      or "PHAz.CruSeco" in df_filtrado.columns
+  ):
+    tipo = "Crudo Seco"
+    estados = df_filtrado.apply(auditar_fila_crudo_seco, axis=1)
+  elif (
+      "Pol. Az. B.E" in df_filtrado.columns
+      or "PHAzucar B.E" in df_filtrado.columns
+  ):
+    tipo = "Blanco Especial"
+    estados = df_filtrado.apply(auditar_fila_blanco_especial, axis=1)
+  elif (
+      "Pol. Az. Bco" in df_filtrado.columns
+      or "PHAzucar Bco" in df_filtrado.columns
+  ):
+    tipo = "Blanco"
+    estados = df_filtrado.apply(auditar_fila_blanco, axis=1)
+  else:
+    return None, pd.DataFrame()
+
+  df_res = df_filtrado.copy()
+  df_res.insert(0, "Estado_Auditoria", estados)
+  return tipo, df_res
   if "Pol. Az.C.S" in df_an.columns or "PHAz.CruSeco" in df_an.columns:
     tipo = "Crudo Seco"
     estados = df_an.apply(auditar_fila_crudo_seco, axis=1)
