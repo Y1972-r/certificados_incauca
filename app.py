@@ -242,7 +242,7 @@ def auditar_fila_blanco_especial(row):
     _add_err(errores, "Error Limaduras (Fuera de 0.3 - 10)")
   if vals["Gra.AcBE.Tot"] != 100:
     _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
-  if vals["Dens.Az.B.E"] < 0.799 or vals["Dens.Az.B.E"] > 0.9:
+  if vals["Dens.Az.B.E"] < 0.7 or vals["Dens.Az.B.E"] > 0.9:
     _add_err(errores, "Error Densidad (Fuera de 0.800 - 0.900)")
   if vals["WMtraSedAzBE"] != 300:
     _add_err(errores, "Error Peso Muestra Sedimento (Debe ser 300)")
@@ -332,7 +332,7 @@ def auditar_fila_blanco(row):
   _chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
   _chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
   _chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
-  _chk("Dens.Az.Bco", lambda v: v < 0.8 or v > 0.94, "Densidad fuera de rango (0.8-0.94)")
+  _chk("Dens.Az.Bco", lambda v: v < 0.7 or v > 0.94, "Densidad fuera de rango (0.7-0.94)")
   _chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
   _chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
   _chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
@@ -1166,6 +1166,13 @@ if modo_laboratorio and tab_aud is not None:
         df_t, _ = leer_excel_analisis_limpio(archivo_test)
         tipo_t, df_res_t = ejecutar_auditoria_dataframe(df_t)
         if tipo_t:
+if "Hora" in df_res_t.columns:
+            df_res_t["Hora"] = df_res_t["Hora"].apply(limpiar_hora)
+          if "Fecha" in df_res_t.columns:
+            df_res_t["Fecha"] = pd.to_datetime(
+                df_res_t["Fecha"], errors="coerce"
+            ).dt.strftime("%d/%m/%Y")
+          err_t = df_res_t[df_res_t["Estado_Auditoria"] != "Muestra OK"]
           err_t = df_res_t[df_res_t["Estado_Auditoria"] != "Muestra OK"]
           st.info(
               f"Archivo detectado como **{tipo_t}** | Total filas:"
@@ -1237,6 +1244,14 @@ if modo_laboratorio and tab_aud is not None:
             for col in row.index
         ]
 
+                df_limpio_aud = df_ver_aud.copy()
+      if "Fecha_Clean" in df_limpio_aud.columns:
+        df_limpio_aud["Fecha"] = pd.to_datetime(
+            df_limpio_aud["Fecha_Clean"]
+        ).dt.strftime("%d/%m/%Y")
+      if "Hora_Clean" in df_limpio_aud.columns:
+        df_limpio_aud["Hora"] = df_limpio_aud["Hora_Clean"]
+
       cols_ocultar = [
           "Fecha_Clean",
           "Hora_Clean",
@@ -1244,9 +1259,11 @@ if modo_laboratorio and tab_aud is not None:
           "Analista_Firma",
           "Tipo_Analisis",
       ]
-      df_mostrar = df_ver_aud.drop(
-          columns=[c for c in cols_ocultar if c in df_ver_aud.columns]
+      df_mostrar = df_limpio_aud.drop(
+          columns=[c for c in cols_ocultar if c in df_limpio_aud.columns]
       )
+
+
 
       st.dataframe(
           df_mostrar.style.apply(estilo_rev_data, axis=1),
