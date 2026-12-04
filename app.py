@@ -20,9 +20,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# ==============================================================================
-# 1. REGLAS DE NEGOCIO, CELDAS Y REQUISITOS OFICIALES (MÍNIMO / MÁXIMO)
-# ==============================================================================
 CONFIG_LINEAS = {
     "Crudo Seco": {
         "icono": "🟤",
@@ -103,9 +100,7 @@ CONFIG_LINEAS = {
 
 RUTA_REGISTRO_FIRMAS = "datos/asignacion_firmas.json"
 
-# ==============================================================================
-# 2. MOTOR DE AUDITORÍA VBA TRADUCIDO A PYTHON (CRUDO, BLANCO ESP., BLANCO)
-# ==============================================================================
+
 def _num_val(row, col):
   if col not in row.index:
     return None
@@ -117,9 +112,11 @@ def _num_val(row, col):
   except Exception:
     return "NO_NUM"
 
+
 def _add_err(errores, msg):
   if msg not in errores:
     errores.append(msg)
+
 
 def auditar_fila_crudo_seco(row):
   errores = list()
@@ -141,11 +138,8 @@ def auditar_fila_crudo_seco(row):
       "Gra.AcCS.Tot",
   ]
   vals = {c: _num_val(row, c) for c in cols_req}
-
   if any(v is None for v in vals.values()):
-    _add_err(errores, "Faltan datos en la fila")
-    return " | ".join(errores)
-
+    return "Faltan datos en la fila"
   for c, v in vals.items():
     if v == "NO_NUM":
       _add_err(errores, f"Valor no numérico en {c}")
@@ -182,9 +176,7 @@ def auditar_fila_crudo_seco(row):
     _add_err(errores, "Error Limaduras (Fuera de 1 - 10)")
   if vals["Gra.AcCS.Tot"] != 100:
     _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
-
   return "Muestra OK" if not errores else " | ".join(errores)
-
 def auditar_fila_blanco_especial(row):
   errores = list()
   cols_req = [
@@ -210,10 +202,8 @@ def auditar_fila_blanco_especial(row):
       "C.V. Az.B.E",
   ]
   vals = {c: _num_val(row, c) for c in cols_req}
-
   if any(v is None for v in vals.values()):
     return "Faltan datos en la fila"
-
   for c, v in vals.items():
     if v == "NO_NUM":
       _add_err(errores, f"Valor no numérico en {c}")
@@ -260,578 +250,607 @@ def auditar_fila_blanco_especial(row):
     _add_err(errores, "Error Peso Muestra Limaduras (Debe ser 1000)")
   if vals["C.V. Az.B.E"] < 22 or vals["C.V. Az.B.E"] > 48:
     _add_err(errores, "Error C.V. (Fuera de 22 - 48)")
-
   return "Muestra OK" if not errores else " | ".join(errores)
+
 
 def auditar_fila_blanco(row):
   errores = list()
   cols_all = [
       "PHAzucar Bco",
-Usa el código con precaución.
-"AnchoCelda",
-"Color Az.Bco",
-"Turb. Az.Bco",
-"Hum.R.Az.Bco",
-"Pol. Az. Bco",
-"TempCondbc",
-"Ceniz.Az.Bco",
-"Gramos AzSO2",
-"SO2.Az.Bco",
-"Dens.Az.Bco",
-"AR Az Bco",
-"PeMtraSedSuc",
-"SedAzSucro",
-"PeMtraAzLim",
-"LimadAz.Bco",
-"C.V. Az.Bco",
-"Gra.AcBcoTot",
-]
-vals = {c: _num_val(row, c) for c in cols_all}
-for c, v in vals.items():
-if v == "NO_NUM":
-_add_err(errores, f"Valor no numérico en {c}")
+      "AnchoCelda",
+      "Color Az.Bco",
+      "Turb. Az.Bco",
+      "Hum.R.Az.Bco",
+      "Pol. Az. Bco",
+      "TempCondbc",
+      "Ceniz.Az.Bco",
+      "Gramos AzSO2",
+      "SO2.Az.Bco",
+      "Dens.Az.Bco",
+      "AR Az Bco",
+      "PeMtraSedSuc",
+      "SedAzSucro",
+      "PeMtraAzLim",
+      "LimadAz.Bco",
+      "C.V. Az.Bco",
+      "Gra.AcBcoTot",
+  ]
+  vals = {c: _num_val(row, c) for c in cols_all}
+  for c, v in vals.items():
+    if v == "NO_NUM":
+      _add_err(errores, f"Valor no numérico en {c}")
 
-A. Validaciones Obligatorias Generales
+  if vals["PHAzucar Bco"] is None:
+    _add_err(errores, "Falta PHAzucar Bco")
+  if vals["AnchoCelda"] is None:
+    _add_err(errores, "Falta AnchoCelda")
+  if vals["Color Az.Bco"] is None:
+    _add_err(errores, "Falta Color Az.Bco")
+  if vals["Turb. Az.Bco"] is None:
+    _add_err(errores, "Falta Turb. Az.Bco")
+  if vals["Hum.R.Az.Bco"] is None:
+    _add_err(errores, "Falta Hum.R.Az.Bco")
+  if vals["SedAzSucro"] is None:
+    _add_err(errores, "Falta SedAzSucro")
 
-if vals["PHAzucar Bco"] is None:
-_add_err(errores, "Falta PHAzucar Bco")
-if vals["AnchoCelda"] is None:
-_add_err(errores, "Falta AnchoCelda")
-if vals["Color Az.Bco"] is None:
-_add_err(errores, "Falta Color Az.Bco")
-if vals["Turb. Az.Bco"] is None:
-_add_err(errores, "Falta Turb. Az.Bco")
-if vals["Hum.R.Az.Bco"] is None:
-_add_err(errores, "Falta Hum.R.Az.Bco")
-if vals["SedAzSucro"] is None:
-_add_err(errores, "Falta SedAzSucro")
+  if vals["Pol. Az. Bco"] is not None:
+    req_pol = [
+        ("AnchoCelda", "Falta AnchoCelda (Req. por Pol)"),
+        ("PHAzucar Bco", "Falta PHAzucar Bco (Req. por Pol)"),
+        ("Color Az.Bco", "Falta Color Az.Bco (Req. por Pol)"),
+        ("Turb. Az.Bco", "Falta Turb. Az.Bco (Req. por Pol)"),
+        ("Hum.R.Az.Bco", "Falta Hum.R.Az.Bco (Req. por Pol)"),
+        ("TempCondbc", "Falta TempCondbc (Req. por Pol)"),
+        ("Ceniz.Az.Bco", "Falta Ceniz.Az.Bco (Req. por Pol)"),
+        ("Gramos AzSO2", "Falta Gramos AzSO2 (Req. por Pol)"),
+        ("SO2.Az.Bco", "Falta SO2.Az.Bco (Req. por Pol)"),
+        ("Dens.Az.Bco", "Falta Dens.Az.Bco (Req. por Pol)"),
+        ("AR Az Bco", "Falta AR Az Bco (Req. por Pol)"),
+        ("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
+        ("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
+        ("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
+        ("LimadAz.Bco", "Falta LimadAz.Bco (Req. Pol)"),
+        ("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
+        ("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
+    ]
+    for col_k, msg_k in req_pol:
+      if vals[col_k] is None:
+        _add_err(errores, msg_k)
 
-B. Validaciones Condicionadas a la presencia de Pol
+  def _chk(col_k, cond, msg):
+    v = vals[col_k]
+    if isinstance(v, float) and cond(v):
+      _add_err(errores, msg)
 
-if vals["Pol. Az. Bco"] is not None:
-req_pol = [
-("AnchoCelda", "Falta AnchoCelda (Req. por Pol)"),
-("PHAzucar Bco", "Falta PHAzucar Bco (Req. por Pol)"),
-("Color Az.Bco", "Falta Color Az.Bco (Req. por Pol)"),
-("Turb. Az.Bco", "Falta Turb. Az.Bco (Req. por Pol)"),
-("Hum.R.Az.Bco", "Falta Hum.R.Az.Bco (Req. por Pol)"),
-("TempCondbc", "Falta TempCondbc (Req. por Pol)"),
-("Ceniz.Az.Bco", "Falta Ceniz.Az.Bco (Req. por Pol)"),
-("Gramos AzSO2", "Falta Gramos AzSO2 (Req. por Pol)"),
-("SO2.Az.Bco", "Falta SO2.Az.Bco (Req. por Pol)"),
-("Dens.Az.Bco", "Falta Dens.Az.Bco (Req. por Pol)"),
-("AR Az Bco", "Falta AR Az Bco (Req. por Pol)"),
-("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
-("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
-("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
-("LimadAz.Bco", "Falta LimadAz.Bco (Req. Pol)"),
-("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
-("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
-]
-for col_k, msg_k in req_pol:
-if vals[col_k] is None:
-_add_err(errores, msg_k)
+  _chk("PHAzucar Bco", lambda v: v < 6.0 or v > 7.6, "PH fuera de rango (6.0-7.6)")
+  _chk("AnchoCelda", lambda v: v != 1, "AnchoCelda != 1")
+  _chk("Color Az.Bco", lambda v: v < 15 or v > 393, "Color fuera de rango (15-393)")
+  _chk("Turb. Az.Bco", lambda v: v < 2 or v > 243, "Turbidez fuera de rango (2-243)")
+  _chk("Hum.R.Az.Bco", lambda v: v < 0.005 or v > 0.064, "Humedad fuera de rango (0.005-0.064)")
+  _chk("Pol. Az. Bco", lambda v: v < 99.46 or v > 99.99, "Pol fuera de rango (99.46-99.99)")
+  _chk("TempCondbc", lambda v: v != 20, "TempCondbc != 20")
+  _chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
+  _chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
+  _chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
+  _chk("Dens.Az.Bco", lambda v: v < 0.8 or v > 0.94, "Densidad fuera de rango (0.8-0.94)")
+  _chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
+  _chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
+  _chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
+  _chk("PeMtraAzLim", lambda v: v != 1000, "PeMtraAzLim != 1000")
+  _chk("LimadAz.Bco", lambda v: v < 0.3 or v > 10, "Limad fuera de rango (0.3-10)")
+  _chk("C.V. Az.Bco", lambda v: v < 20 or v > 50, "C.V. fuera de rango (20-50)")
+  _chk("Gra.AcBcoTot", lambda v: v != 100, "Gra.AcBcoTot != 100")
 
-C. Validaciones de Rangos Críticos
+  return "Muestra OK" if not errores else " | ".join(errores)
 
-def _chk(col_k, cond, msg):
-v = vals[col_k]
-if isinstance(v, float) and cond(v):
-_add_err(errores, msg)
-_chk("PHAzucar Bco", lambda v: v < 6.0 or v > 7.6, "PH fuera de rango (6.0-7.6)")
-_chk("AnchoCelda", lambda v: v != 1, "AnchoCelda != 1")
-_chk("Color Az.Bco", lambda v: v < 15 or v > 393, "Color fuera de rango (15-393)")
-_chk("Turb. Az.Bco", lambda v: v < 2 or v > 243, "Turbidez fuera de rango (2-243)")
-_chk("Hum.R.Az.Bco", lambda v: v < 0.005 or v > 0.064, "Humedad fuera de rango (0.005-0.064)")
-_chk("Pol. Az. Bco", lambda v: v < 99.46 or v > 99.99, "Pol fuera de rango (99.46-99.99)")
-_chk("TempCondbc", lambda v: v != 20, "TempCondbc != 20")
-_chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
-_chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
-_chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
-_chk("Dens.Az.Bco", lambda v: v < 0.8 or v > 0.94, "Densidad fuera de rango (0.8-0.94)")
-_chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
-_chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
-_chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
-_chk("PeMtraAzLim", lambda v: v != 1000, "PeMtraAzLim != 1000")
-_chk("LimadAz.Bco", lambda v: v < 0.3 or v > 10, "Limad fuera de rango (0.3-10)")
-_chk("C.V. Az.Bco", lambda v: v < 20 or v > 50, "C.V. fuera de rango (20-50)")
-_chk("Gra.AcBcoTot", lambda v: v != 100, "Gra.AcBcoTot != 100")
-return "Muestra OK" if not errores else " | ".join(errores)
+
 def ejecutar_auditoria_dataframe(df_an):
-if "Pol. Az.C.S" in df_an.columns or "PHAz.CruSeco" in df_an.columns:
-tipo = "Crudo Seco"
-estados = df_an.apply(auditar_fila_crudo_seco, axis=1)
-elif "Pol. Az. B.E" in df_an.columns or "PHAzucar B.E" in df_an.columns:
-tipo = "Blanco Especial"
-estados = df_an.apply(auditar_fila_blanco_especial, axis=1)
-elif "Pol. Az. Bco" in df_an.columns or "PHAzucar Bco" in df_an.columns:
-tipo = "Blanco"
-estados = df_an.apply(auditar_fila_blanco, axis=1)
-else:
-return None, pd.DataFrame()
-df_res = df_an.copy()
-df_res.insert(0, "Estado_Auditoria", estados)
-return tipo, df_res
+  if "Pol. Az.C.S" in df_an.columns or "PHAz.CruSeco" in df_an.columns:
+    tipo = "Crudo Seco"
+    estados = df_an.apply(auditar_fila_crudo_seco, axis=1)
+  elif "Pol. Az. B.E" in df_an.columns or "PHAzucar B.E" in df_an.columns:
+    tipo = "Blanco Especial"
+    estados = df_an.apply(auditar_fila_blanco_especial, axis=1)
+  elif "Pol. Az. Bco" in df_an.columns or "PHAzucar Bco" in df_an.columns:
+    tipo = "Blanco"
+    estados = df_an.apply(auditar_fila_blanco, axis=1)
+  else:
+    return None, pd.DataFrame()
 
-==============================================================================
-
-
-3. FUNCIONES DE REGISTRO DE FIRMAS POR DÍA Y AUXILIARES
-
-
-==============================================================================
-
+  df_res = df_an.copy()
+  df_res.insert(0, "Estado_Auditoria", estados)
+  return tipo, df_res
 def cargar_asignacion_firmas():
-if os.path.exists(RUTA_REGISTRO_FIRMAS):
-try:
-with open(RUTA_REGISTRO_FIRMAS, "r", encoding="utf-8") as f:
-return json.load(f)
-except Exception:
-return {}
-return {}
+  if os.path.exists(RUTA_REGISTRO_FIRMAS):
+    try:
+      with open(RUTA_REGISTRO_FIRMAS, "r", encoding="utf-8") as f:
+        return json.load(f)
+    except Exception:
+      return {}
+  return {}
+
+
 def guardar_asignacion_firmas(fechas_lista, ruta_firma):
-if ruta_firma == "AUTO" or not fechas_lista:
-return
-os.makedirs("datos", exist_ok=True)
-registro = cargar_asignacion_firmas()
-for f in set(fechas_lista):
-registro[f] = ruta_firma
-with open(RUTA_REGISTRO_FIRMAS, "w", encoding="utf-8") as out:
-json.dump(registro, out, indent=2)
+  if ruta_firma == "AUTO" or not fechas_lista:
+    return
+  os.makedirs("datos", exist_ok=True)
+  registro = cargar_asignacion_firmas()
+  for f in set(fechas_lista):
+    registro[f] = ruta_firma
+  with open(RUTA_REGISTRO_FIRMAS, "w", encoding="utf-8") as out:
+    json.dump(registro, out, indent=2)
+
+
 def extraer_fechas_de_excel(ruta_excel):
-fechas = set()
-try:
-df_raw = pd.read_excel(ruta_excel, header=None)
-for _, row in df_raw.iterrows():
-for val in row.values:
-if pd.isna(val):
-continue
-if isinstance(val, (datetime, pd.Timestamp)):
-fechas.add(val.strftime("%Y-%m-%d"))
-else:
-txt = str(val).strip()
-m_lote = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", txt)
-if m_lote:
-fechas.add(
-datetime.strptime(m_lote.group(1), "%d/%m/%Y").strftime(
-"%Y-%m-%d"
-)
-)
-elif re.match(r"^\d{2}/\d{2}/\d{4}$", txt):
-fechas.add(
-datetime.strptime(txt, "%d/%m/%Y").strftime("%Y-%m-%d")
-)
-elif re.match(r"^\d{4}-\d{2}-\d{2}", txt):
-fechas.add(txt[:10])
-except Exception:
-pass
-return list(fechas)
+  fechas = set()
+  try:
+    df_raw = pd.read_excel(ruta_excel, header=None)
+    for _, row in df_raw.iterrows():
+      for val in row.values:
+        if pd.isna(val):
+          continue
+        if isinstance(val, (datetime, pd.Timestamp)):
+          fechas.add(val.strftime("%Y-%m-%d"))
+        else:
+          txt = str(val).strip()
+          m_lote = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", txt)
+          if m_lote:
+            fechas.add(
+                datetime.strptime(m_lote.group(1), "%d/%m/%Y").strftime(
+                    "%Y-%m-%d"
+                )
+            )
+          elif re.match(r"^\d{2}/\d{2}/\d{4}$", txt):
+            fechas.add(
+                datetime.strptime(txt, "%d/%m/%Y").strftime("%Y-%m-%d")
+            )
+          elif re.match(r"^\d{4}-\d{2}-\d{2}", txt):
+            fechas.add(txt[:10])
+  except Exception:
+    pass
+  return list(fechas)
+
+
 def buscar_plantilla_real(info_linea):
-if os.path.exists(info_linea["plantilla"]):
-return info_linea["plantilla"]
-todos_archivos = glob.glob("**/.xls", recursive=True)
-candidatos = [
-f
-for f in todos_archivos
-if not f.startswith("datos/") and not f.startswith("temp_pdf/")
-]
-clave = info_linea["clave_plantilla"]
-for f in candidatos:
-nombre = os.path.basename(f).lower()
-if clave == "crudo" and "crudo" in nombre:
-return f
-if clave == "especial" and "especial" in nombre:
-return f
-if clave == "sucroal" and "sucroal" in nombre:
-return f
-if (
-clave == "blanco_estandar"
-and "blanco" in nombre
-and "especial" not in nombre
-and "sucroal" not in nombre
-):
-return f
-raise FileNotFoundError(
-f"No se encontró plantilla para {clave}. Archivos disponibles: {candidatos}"
-)
+  if os.path.exists(info_linea["plantilla"]):
+    return info_linea["plantilla"]
+
+  todos_archivos = glob.glob("**/*.xls*", recursive=True)
+  candidatos = [
+      f
+      for f in todos_archivos
+      if not f.startswith("datos/") and not f.startswith("temp_pdf/")
+  ]
+
+  clave = info_linea["clave_plantilla"]
+  for f in candidatos:
+    nombre = os.path.basename(f).lower()
+    if clave == "crudo" and "crudo" in nombre:
+      return f
+    if clave == "especial" and "especial" in nombre:
+      return f
+    if clave == "sucroal" and "sucroal" in nombre:
+      return f
+    if (
+        clave == "blanco_estandar"
+        and "blanco" in nombre
+        and "especial" not in nombre
+        and "sucroal" not in nombre
+    ):
+      return f
+
+  raise FileNotFoundError(
+      f"No se encontró plantilla para {clave}. Archivos: {candidatos}"
+  )
+
+
 def obtener_catalogo_firmas():
-todas = sorted(glob.glob("firmas/."))
-catalogo = {"Automática (según Excel / Registro)": "AUTO"}
-for ruta in todas:
-nombre_base = os.path.basename(ruta)
-if "reviso" in nombre_base.lower() or "default" in nombre_base.lower():
-continue
-etiqueta = (
-os.path.splitext(nombre_base)[0]
-.replace("_", " ")
-.replace("-", " ")
-.title()
-)
-catalogo[etiqueta] = ruta
-return catalogo
+  todas = sorted(glob.glob("firmas/*.*"))
+  catalogo = {"Automática (según Excel / Registro)": "AUTO"}
+  for ruta in todas:
+    nombre_base = os.path.basename(ruta)
+    if "reviso" in nombre_base.lower() or "default" in nombre_base.lower():
+      continue
+    etiqueta = (
+        os.path.splitext(nombre_base)[0]
+        .replace("_", " ")
+        .replace("-", " ")
+        .title()
+    )
+    catalogo[etiqueta] = ruta
+  return catalogo
+
+
 def normalizar_nombre_archivo(texto):
-texto = str(texto).replace("Emitido por:", "").strip().lower()
-texto = (
-unicodedata.normalize("NFKD", texto)
-.encode("ascii", "ignore")
-.decode("utf-8")
-)
-return re.sub(r"[^a-z0-9]+", "", texto).strip("")
+  texto = str(texto).replace("Emitido por:", "").strip().lower()
+  texto = (
+      unicodedata.normalize("NFKD", texto)
+      .encode("ascii", "ignore")
+      .decode("utf-8")
+  )
+  return re.sub(r"[^a-z0-9]+", "_", texto).strip("_")
+
+
 def extraer_codigo_embalaje(texto_embalaje):
-texto = str(texto_embalaje).strip()
-if " - " in texto:
-primero, _ = texto.split(" - ", 1)
-return primero.strip()
-if "-" in texto:
-primero, resto = texto.split("-", 1)
-if primero.strip() == "Q":
-segunda = resto.split("-", 1)[0] if "-" in resto else resto
-return f"Q-{segunda.strip()}"
-return primero.strip()
-return texto
+  texto = str(texto_embalaje).strip()
+  if " - " in texto:
+    primero, _ = texto.split(" - ", 1)
+    return primero.strip()
+  if "-" in texto:
+    primero, resto = texto.split("-", 1)
+    if primero.strip() == "Q":
+      segunda = resto.split("-", 1)[0] if "-" in resto else resto
+      return f"Q-{segunda.strip()}"
+    return primero.strip()
+  return texto
+
+
 def clasificar_linea(codigo_emb):
-for linea, info in CONFIG_LINEAS.items():
-if codigo_emb in info["codigos"]:
-return linea
-return None
+  for linea, info in CONFIG_LINEAS.items():
+    if codigo_emb in info["codigos"]:
+      return linea
+  return None
+
+
 def limpiar_hora(valor):
-if pd.isna(valor):
-return ""
-if isinstance(valor, (int, float)):
-segundos = round(valor * 86400)
-horas = (segundos // 3600) % 24
-minutos = (segundos % 3600) // 60
-return f"{horas:02d}:{minutos:02d}"
-if isinstance(valor, (datetime, time, pd.Timestamp)):
-return f"{valor.hour:02d}:{valor.minute:02d}"
-match = re.search(r"(\d{1,2}):(\d{2})", str(valor).strip())
-return f"{int(match.group(1)):02d}:{int(match.group(2)):02d}" if match else ""
+  if pd.isna(valor):
+    return ""
+  if isinstance(valor, (int, float)):
+    segundos = round(valor * 86400)
+    horas = (segundos // 3600) % 24
+    minutos = (segundos % 3600) // 60
+    return f"{horas:02d}:{minutos:02d}"
+  if isinstance(valor, (datetime, time, pd.Timestamp)):
+    return f"{valor.hour:02d}:{valor.minute:02d}"
+  match = re.search(r"(\d{1,2}):(\d{2})", str(valor).strip())
+  return f"{int(match.group(1)):02d}:{int(match.group(2)):02d}" if match else ""
+
+
 def obtener_turno(hora_hhmm):
-if not hora_hhmm or ":" not in hora_hhmm:
-return 1
-hora_str, _ = hora_hhmm.split(":", 1)
-h = int(hora_str)
-if 6 <= h < 14:
-return 1
-elif 14 <= h < 22:
-return 2
-else:
-return 3
+  if not hora_hhmm or ":" not in hora_hhmm:
+    return 1
+  hora_str, _ = hora_hhmm.split(":", 1)
+  h = int(hora_str)
+  if 6 <= h < 14:
+    return 1
+  elif 14 <= h < 22:
+    return 2
+  else:
+    return 3
+
+
 def preparar_firma(ruta_original, ruta_recortada, ancho_objetivo):
-img = PILImage.open(ruta_original).convert("RGBA")
-fondo = PILImage.new("RGBA", img.size, (255, 255, 255, 255))
-diff = ImageChops.difference(img.convert("RGB"), fondo.convert("RGB"))
-caja = diff.getbbox()
-if caja:
-img = img.crop(caja)
-nuevos_datos = list()
-for r, g, b, a in img.getdata():
-if r > 240 and g > 240 and b > 240:
-nuevos_datos.append((255, 255, 255, 0))
-else:
-nuevos_datos.append((r, g, b, a))
-img.putdata(nuevos_datos)
-ancho_orig, alto_orig = img.size
-alto_objetivo = int(alto_orig * (ancho_objetivo / float(ancho_orig)))
-img = img.resize((ancho_objetivo, alto_objetivo), PILImage.Resampling.LANCZOS)
-img.save(ruta_recortada, "PNG")
-return ruta_recortada
+  img = PILImage.open(ruta_original).convert("RGBA")
+  fondo = PILImage.new("RGBA", img.size, (255, 255, 255, 255))
+  diff = ImageChops.difference(img.convert("RGB"), fondo.convert("RGB"))
+  caja = diff.getbbox()
+  if caja:
+    img = img.crop(caja)
+  nuevos_datos = list()
+  for r, g, b, a in img.getdata():
+    if r > 240 and g > 240 and b > 240:
+      nuevos_datos.append((255, 255, 255, 0))
+    else:
+      nuevos_datos.append((r, g, b, a))
+  img.putdata(nuevos_datos)
+  ancho_orig, alto_orig = img.size
+  alto_objetivo = int(alto_orig * (ancho_objetivo / float(ancho_orig)))
+  img = img.resize((ancho_objetivo, alto_objetivo), PILImage.Resampling.LANCZOS)
+  img.save(ruta_recortada, "PNG")
+  return ruta_recortada
+
+
 def escribir_celda(hoja, coord, valor, negrilla=None, formato_num=None):
-celda = hoja[coord]
-if isinstance(celda, openpyxl.cell.cell.MergedCell):
-for rango in hoja.merged_cells.ranges:
-if coord in rango:
-celda = hoja.cell(row=rango.min_row, column=rango.min_col)
-break
-celda.value = valor
-if negrilla is not None and celda.font:
-nueva_fuente = copy(celda.font)
-nueva_fuente.bold = negrilla
-celda.font = nueva_fuente
-if formato_num:
-celda.number_format = formato_num
+  celda = hoja[coord]
+  if isinstance(celda, openpyxl.cell.cell.MergedCell):
+    for rango in hoja.merged_cells.ranges:
+      if coord in rango:
+        celda = hoja.cell(row=rango.min_row, column=rango.min_col)
+        break
+  celda.value = valor
+  if negrilla is not None and celda.font:
+    nueva_fuente = copy(celda.font)
+    nueva_fuente.bold = negrilla
+    celda.font = nueva_fuente
+  if formato_num:
+    celda.number_format = formato_num
+
+
 def leer_excel_analisis_limpio(ruta_o_buffer):
-df_top = pd.read_excel(ruta_o_buffer, header=None, nrows=10)
-emitido_por = "default_elaboro"
-fila_enc = 0
-for i, r in df_top.iterrows():
-vals = [str(x).strip() for x in r.values if pd.notna(x)]
-for v in vals:
-if v.startswith("Emitido por:"):
-emitido_por = normalizar_nombre_archivo(v)
-if "Fecha" in vals:
-fila_enc = i
-break
-if hasattr(ruta_o_buffer, "seek"):
-ruta_o_buffer.seek(0)
-df_an = pd.read_excel(ruta_o_buffer, skiprows=fila_enc)
-df_an.columns = [str(c).strip() for c in df_an.columns]
-return df_an, emitido_por
-
-==============================================================================
-
-
-4. CARGA RECURSIVA, LÓGICA DE COMPUESTAS, PONDERACIÓN Y VALIDACIÓN
-
-
-==============================================================================
-
+  df_top = pd.read_excel(ruta_o_buffer, header=None, nrows=10)
+  emitido_por = "default_elaboro"
+  fila_enc = 0
+  for i, r in df_top.iterrows():
+    vals = [str(x).strip() for x in r.values if pd.notna(x)]
+    for v in vals:
+      if v.startswith("Emitido por:"):
+        emitido_por = normalizar_nombre_archivo(v)
+    if "Fecha" in vals:
+      fila_enc = i
+      break
+  if hasattr(ruta_o_buffer, "seek"):
+    ruta_o_buffer.seek(0)
+  df_an = pd.read_excel(ruta_o_buffer, skiprows=fila_enc)
+  df_an.columns = [str(c).strip() for c in df_an.columns]
+  return df_an, emitido_por
 @st.cache_data(ttl=60)
 def cargar_y_ponderar_datos():
-archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
-registros_lotes = list()
-errores_lectura = list()
-for ruta in archivos_lotes:
-try:
-df_raw = pd.read_excel(ruta)
-df_raw.columns = [str(c).strip() for c in df_raw.columns]
-fecha_actual = None
-for _, row in df_raw.iterrows():
-fila_txt = " ".join([str(v) for v in row.values if pd.notna(v)])
-match_f = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", fila_txt)
-if match_f:
-fecha_actual = datetime.strptime(
-match_f.group(1), "%d/%m/%Y"
-).strftime("%Y-%m-%d")
-elif pd.notna(row.get("Lote")) and fecha_actual is not None:
-hora_c = limpiar_hora(row.get("Hora", ""))
-emb_txt = str(row.get("Embalaje", "")).strip()
-cod_emb = extraer_codigo_embalaje(emb_txt)
-linea = clasificar_linea(cod_emb)
-if hora_c and linea:
-registros_lotes.append({
-"Fecha_Clean": fecha_actual,
-"Hora_Clean": hora_c,
-"Turno": obtener_turno(hora_c),
-"Linea": linea,
-"Codigo_Emb": cod_emb,
-"Embalaje": emb_txt,
-"Producto": str(row.get("Producto", "")).strip(),
-"Inicial": pd.to_numeric(row.get("Inicial"), errors="coerce"),
-"Final": pd.to_numeric(row.get("Final"), errors="coerce"),
-"Cant_Conv": (
-pd.to_numeric(row.get("Cant. Conv."), errors="coerce") or 0
-),
-})
-except Exception as e:
-errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
-archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
-lista_analisis = list()
-lista_auditorias = list()
-for ruta in archivos_analisis:
-try:
-df_an, emitido_por = leer_excel_analisis_limpio(ruta)
-df_an["Fecha_Clean"] = pd.to_datetime(
-df_an["Fecha"], errors="coerce"
-).dt.strftime("%Y-%m-%d")
-df_an["Hora_Clean"] = df_an["Hora"].apply(limpiar_hora)
-df_an["Turno"] = df_an["Hora_Clean"].apply(obtener_turno)
-df_an["Analista_Firma"] = emitido_por
-if "Pol. Az.C.S" in df_an.columns:
-df_an["Tipo_Analisis"] = "crudo"
-elif "Pol. Az. B.E" in df_an.columns:
-df_an["Tipo_Analisis"] = "blanco_esp"
-elif "Pol. Az. Bco" in df_an.columns:
-df_an["Tipo_Analisis"] = "blanco"
-else:
-continue
-df_an = df_an.dropna(subset=["Fecha_Clean"])
-lista_analisis.append(df_an)
-# Ejecutar auditoría VBA sobre este archivo
-tipo_aud, df_aud = ejecutar_auditoria_dataframe(df_an)
-if tipo_aud and not df_aud.empty:
-df_aud.insert(1, "Tipo_Azucar", tipo_aud)
-df_aud.insert(2, "Archivo_Origen", os.path.basename(ruta))
-lista_auditorias.append(df_aud)
-except Exception as e:
-errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
-df_auditoria_global = (
-pd.concat(lista_auditorias, ignore_index=True)
-if lista_auditorias
-else pd.DataFrame()
-)
-if not registros_lotes or not lista_analisis:
-return pd.DataFrame(), df_auditoria_global, errores_lectura
-df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
-subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
-)
-df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
-certificados_diarios = list()
-cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
-for (fecha, linea, cod_emb), grupo in df_lotes.groupby(
-["Fecha_Clean", "Linea", "Codigo_Emb"]
-):
-info_linea = CONFIG_LINEAS[linea]
-tipo_an = info_linea["tipo_analisis"]
-df_an_tipo = df_analisis_total[
-df_analisis_total["Tipo_Analisis"] == tipo_an
-].copy()
-cruce = pd.merge(
-grupo,
-df_an_tipo,
-on=["Fecha_Clean", "Hora_Clean", "Turno"],
-how="left",
-)
-tiene_compuesta = True
-if info_linea["requiere_compuesta"]:
-for c_req in cols_compuesta_bco:
-if c_req not in cruce.columns:
-cruce[c_req] = pd.NA
-else:
-cruce[c_req] = pd.to_numeric(cruce[c_req], errors="coerce")
-cruce["Es_Compuesta"] = (
-cruce["Pol. Az. Bco"].notna()
-& cruce["Ceniz.Az.Bco"].notna()
-& cruce["SO2.Az.Bco"].notna()
-)
-if not cruce["Es_Compuesta"].any():
-tiene_compuesta = False
-else:
-compuestas_dia = cruce[cruce["Es_Compuesta"]]
-for idx_c, row_c in cruce.iterrows():
-if not row_c["Es_Compuesta"]:
-comp_turno = compuestas_dia[
-compuestas_dia["Turno"] == row_c["Turno"]
-]
-fuente = (
-comp_turno.iloc[0]
-if not comp_turno.empty
-else compuestas_dia.iloc[0]
-)
-for _, col_excel, _, _, _ in info_linea["celdas"]:
-val_actual = pd.to_numeric(
-row_c.get(col_excel), errors="coerce"
-)
-if pd.isna(val_actual) and col_excel in fuente:
-cruce.at[idx_c, col_excel] = fuente[col_excel]
-cant_total = cruce["Cant_Conv"].sum()
-lote_min = (
-int(cruce["Inicial"].min()) if pd.notna(cruce["Inicial"].min()) else 0
-)
-lote_max = (
-int(cruce["Final"].max()) if pd.notna(cruce["Final"].max()) else 0
-)
-analistas_validos = cruce["Analista_Firma"].dropna().tolist()
-analista_dia = (
-analistas_validos[0] if analistas_validos else "default_elaboro"
-)
-primer_emb = grupo["Embalaje"].tolist()[0]
-primer_prod = grupo["Producto"].tolist()[0]
-registro_cert = {
-"Mes": fecha[:7],
-"Fecha_Clean": fecha,
-"Linea": linea,
-"Codigo_Emb": cod_emb,
-"Embalaje": primer_emb,
-"Producto": primer_prod,
-"Rango_Lote": f"{lote_min} - {lote_max}",
-"Cant_Total": (
-int(cant_total)
-if cant_total == int(cant_total)
-else round(cant_total, 2)
-),
-"Turnos_Dia": len(grupo),
-"Analista_Firma": analista_dia,
-"Aprobado": True,
-"Motivo_Rechazo": "",
-}
-if not tiene_compuesta:
-registro_cert["Aprobado"] = False
-registro_cert["Motivo_Rechazo"] = (
-"Sin muestra compuesta asociada en el día"
-)
-fallos_especificacion = list()
-for _, col_excel, fmt_num, req_min, req_max in info_linea["celdas"]:
-valor_pond = None
-if col_excel in cruce.columns:
-vals = pd.to_numeric(cruce[col_excel], errors="coerce")
-pesos = cruce["Cant_Conv"]
-mask = vals.notna() & (pesos > 0)
-if mask.any():
-valor_pond = (vals[mask] * pesos[mask]).sum() / pesos[mask].sum()
-elif vals.notna().any():
-valor_pond = vals.dropna().mean()
-if valor_pond is not None and pd.notna(valor_pond):
-registro_cert[col_excel] = float(valor_pond)
-decimales = 0 if "." not in fmt_num else len(fmt_num.split(".", 1)[1])
-val_redondeado = round(float(valor_pond), decimales)
-if req_min is not None and val_redondeado < req_min:
-fallos_especificacion.append(
-f"{col_excel}: {val_redondeado} < Mín {req_min}"
-)
-if req_max is not None and val_redondeado > req_max:
-fallos_especificacion.append(
-f"{col_excel}: {val_redondeado} > Máx {req_max}"
-)
-else:
-registro_cert[col_excel] = None
-fallos_especificacion.append(f"Falta dato: {col_excel}")
-if registro_cert["Aprobado"] and fallos_especificacion:
-registro_cert["Aprobado"] = False
-registro_cert["Motivo_Rechazo"] = (
-"Fuera de requisito (" + ", ".join(fallos_especificacion) + ")"
-)
-certificados_diarios.append(registro_cert)
-df_res = pd.DataFrame(certificados_diarios)
-if not df_res.empty:
-df_res = df_res.sort_values(
-by=["Fecha_Clean", "Codigo_Emb"], ascending=[True, True]
-).reset_index(drop=True)
-df_res["Consecutivo_Anual"] = ""
-contadores_anio = {}
-for i, r in df_res.iterrows():
-dt_f = datetime.strptime(r["Fecha_Clean"], "%Y-%m-%d")
-if dt_f >= datetime(2027, 1, 4):
-anio_ciclo = (
-dt_f.year if (dt_f.month > 1 or dt_f.day >= 4) else dt_f.year - 1
-)
-contadores_anio[anio_ciclo] = contadores_anio.get(anio_ciclo, 0) + 1
-df_res.at[i, "Consecutivo_Anual"] = (
-f"{anio_ciclo} - {contadores_anio[anio_ciclo]:03d}"
-)
-df_res = df_res.sort_values(
-by=["Fecha_Clean", "Codigo_Emb"], ascending=[False, True]
-).reset_index(drop=True)
-return df_res, df_auditoria_global, errores_lectura
+  archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
+  registros_lotes = list()
+  errores_lectura = list()
 
-==============================================================================
+  for ruta in archivos_lotes:
+    try:
+      df_raw = pd.read_excel(ruta)
+      df_raw.columns = [str(c).strip() for c in df_raw.columns]
+      fecha_actual = None
+      for _, row in df_raw.iterrows():
+        fila_txt = " ".join([str(v) for v in row.values if pd.notna(v)])
+        match_f = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", fila_txt)
+        if match_f:
+          fecha_actual = datetime.strptime(
+              match_f.group(1), "%d/%m/%Y"
+          ).strftime("%Y-%m-%d")
+        elif pd.notna(row.get("Lote")) and fecha_actual is not None:
+          hora_c = limpiar_hora(row.get("Hora", ""))
+          emb_txt = str(row.get("Embalaje", "")).strip()
+          cod_emb = extraer_codigo_embalaje(emb_txt)
+          linea = clasificar_linea(cod_emb)
+          if hora_c and linea:
+            registros_lotes.append({
+                "Fecha_Clean": fecha_actual,
+                "Hora_Clean": hora_c,
+                "Turno": obtener_turno(hora_c),
+                "Linea": linea,
+                "Codigo_Emb": cod_emb,
+                "Embalaje": emb_txt,
+                "Producto": str(row.get("Producto", "")).strip(),
+                "Inicial": pd.to_numeric(row.get("Inicial"), errors="coerce"),
+                "Final": pd.to_numeric(row.get("Final"), errors="coerce"),
+                "Cant_Conv": (
+                    pd.to_numeric(row.get("Cant. Conv."), errors="coerce") or 0
+                ),
+            })
+    except Exception as e:
+      errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
 
+  archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
+  lista_analisis = list()
+  lista_auditorias = list()
 
-5. GENERADOR DE PDF INDIVIDUAL AL HACER CLIC
+  for ruta in archivos_analisis:
+    try:
+      df_an, emitido_por = leer_excel_analisis_limpio(ruta)
+      df_an["Fecha_Clean"] = pd.to_datetime(
+          df_an["Fecha"], errors="coerce"
+      ).dt.strftime("%Y-%m-%d")
+      df_an["Hora_Clean"] = df_an["Hora"].apply(limpiar_hora)
+      df_an["Turno"] = df_an["Hora_Clean"].apply(obtener_turno)
+      df_an["Analista_Firma"] = emitido_por
 
+      if "Pol. Az.C.S" in df_an.columns:
+        df_an["Tipo_Analisis"] = "crudo"
+      elif "Pol. Az. B.E" in df_an.columns:
+        df_an["Tipo_Analisis"] = "blanco_esp"
+      elif "Pol. Az. Bco" in df_an.columns:
+        df_an["Tipo_Analisis"] = "blanco"
+      else:
+        continue
 
-==============================================================================
+      df_an = df_an.dropna(subset=["Fecha_Clean"])
+      lista_analisis.append(df_an)
+
+      tipo_aud, df_aud = ejecutar_auditoria_dataframe(df_an)
+      if tipo_aud and not df_aud.empty:
+        df_aud.insert(1, "Tipo_Azucar", tipo_aud)
+        df_aud.insert(2, "Archivo_Origen", os.path.basename(ruta))
+        lista_auditorias.append(df_aud)
+    except Exception as e:
+      errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
+
+  df_auditoria_global = (
+      pd.concat(lista_auditorias, ignore_index=True)
+      if lista_auditorias
+      else pd.DataFrame()
+  )
+
+  if not registros_lotes or not lista_analisis:
+    return pd.DataFrame(), df_auditoria_global, errores_lectura
+
+  df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
+      subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
+  )
+  df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
+
+  certificados_diarios = list()
+  cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
+
+  for (fecha, linea, cod_emb), grupo in df_lotes.groupby(
+      ["Fecha_Clean", "Linea", "Codigo_Emb"]
+  ):
+    info_linea = CONFIG_LINEAS[linea]
+    tipo_an = info_linea["tipo_analisis"]
+    df_an_tipo = df_analisis_total[
+        df_analisis_total["Tipo_Analisis"] == tipo_an
+    ].copy()
+
+    cruce = pd.merge(
+        grupo,
+        df_an_tipo,
+        on=["Fecha_Clean", "Hora_Clean", "Turno"],
+        how="left",
+    )
+
+    tiene_compuesta = True
+    if info_linea["requiere_compuesta"]:
+      for c_req in cols_compuesta_bco:
+        if c_req not in cruce.columns:
+          cruce[c_req] = pd.NA
+        else:
+          cruce[c_req] = pd.to_numeric(cruce[c_req], errors="coerce")
+
+      cruce["Es_Compuesta"] = (
+          cruce["Pol. Az. Bco"].notna()
+          & cruce["Ceniz.Az.Bco"].notna()
+          & cruce["SO2.Az.Bco"].notna()
+      )
+
+      if not cruce["Es_Compuesta"].any():
+        tiene_compuesta = False
+      else:
+        compuestas_dia = cruce[cruce["Es_Compuesta"]]
+        for idx_c, row_c in cruce.iterrows():
+          if not row_c["Es_Compuesta"]:
+            comp_turno = compuestas_dia[
+                compuestas_dia["Turno"] == row_c["Turno"]
+            ]
+            fuente = (
+                comp_turno.iloc[0]
+                if not comp_turno.empty
+                else compuestas_dia.iloc[0]
+            )
+            for _, col_excel, _, _, _ in info_linea["celdas"]:
+              val_actual = pd.to_numeric(
+                  row_c.get(col_excel), errors="coerce"
+              )
+              if pd.isna(val_actual) and col_excel in fuente:
+                cruce.at[idx_c, col_excel] = fuente[col_excel]
+
+    cant_total = cruce["Cant_Conv"].sum()
+    lote_min = (
+        int(cruce["Inicial"].min()) if pd.notna(cruce["Inicial"].min()) else 0
+    )
+    lote_max = (
+        int(cruce["Final"].max()) if pd.notna(cruce["Final"].max()) else 0
+    )
+
+    analistas_validos = cruce["Analista_Firma"].dropna().tolist()
+    analista_dia = (
+        analistas_validos[0] if analistas_validos else "default_elaboro"
+    )
+
+    primer_emb = grupo["Embalaje"].tolist()[0]
+    primer_prod = grupo["Producto"].tolist()[0]
+
+    registro_cert = {
+        "Mes": fecha[:7],
+        "Fecha_Clean": fecha,
+        "Linea": linea,
+        "Codigo_Emb": cod_emb,
+        "Embalaje": primer_emb,
+        "Producto": primer_prod,
+        "Rango_Lote": f"{lote_min} - {lote_max}",
+        "Cant_Total": (
+            int(cant_total)
+            if cant_total == int(cant_total)
+            else round(cant_total, 2)
+        ),
+        "Turnos_Dia": len(grupo),
+        "Analista_Firma": analista_dia,
+        "Aprobado": True,
+        "Motivo_Rechazo": "",
+    }
+
+    if not tiene_compuesta:
+      registro_cert["Aprobado"] = False
+      registro_cert["Motivo_Rechazo"] = (
+          "Sin muestra compuesta asociada en el día"
+      )
+
+    fallos_especificacion = list()
+    for _, col_excel, fmt_num, req_min, req_max in info_linea["celdas"]:
+      valor_pond = None
+      if col_excel in cruce.columns:
+        vals = pd.to_numeric(cruce[col_excel], errors="coerce")
+        pesos = cruce["Cant_Conv"]
+        mask = vals.notna() & (pesos > 0)
+        if mask.any():
+          valor_pond = (vals[mask] * pesos[mask]).sum() / pesos[mask].sum()
+        elif vals.notna().any():
+          valor_pond = vals.dropna().mean()
+
+      if valor_pond is not None and pd.notna(valor_pond):
+        registro_cert[col_excel] = float(valor_pond)
+        decimales = 0 if "." not in fmt_num else len(fmt_num.split(".", 1)[1])
+        val_redondeado = round(float(valor_pond), decimales)
+        if req_min is not None and val_redondeado < req_min:
+          fallos_especificacion.append(
+              f"{col_excel}: {val_redondeado} < Mín {req_min}"
+          )
+        if req_max is not None and val_redondeado > req_max:
+          fallos_especificacion.append(
+              f"{col_excel}: {val_redondeado} > Máx {req_max}"
+          )
+      else:
+        registro_cert[col_excel] = None
+        fallos_especificacion.append(f"Falta dato: {col_excel}")
+
+    if registro_cert["Aprobado"] and fallos_especificacion:
+      registro_cert["Aprobado"] = False
+      registro_cert["Motivo_Rechazo"] = (
+          "Fuera de requisito (" + ", ".join(fallos_especificacion) + ")"
+      )
+
+    certificados_diarios.append(registro_cert)
+
+  df_res = pd.DataFrame(certificados_diarios)
+  if not df_res.empty:
+    df_res = df_res.sort_values(
+        by=["Fecha_Clean", "Codigo_Emb"], ascending=[True, True]
+    ).reset_index(drop=True)
+    df_res["Consecutivo_Anual"] = ""
+    contadores_anio = {}
+    for i, r in df_res.iterrows():
+      dt_f = datetime.strptime(r["Fecha_Clean"], "%Y-%m-%d")
+      if dt_f >= datetime(2027, 1, 4):
+        anio_ciclo = (
+            dt_f.year if (dt_f.month > 1 or dt_f.day >= 4) else dt_f.year - 1
+        )
+        contadores_anio[anio_ciclo] = contadores_anio.get(anio_ciclo, 0) + 1
+        df_res.at[i, "Consecutivo_Anual"] = (
+            f"{anio_ciclo} - {contadores_anio[anio_ciclo]:03d}"
+        )
+
+    df_res = df_res.sort_values(
+        by=["Fecha_Clean", "Codigo_Emb"], ascending=[False, True]
+    ).reset_index(drop=True)
+  return df_res, df_auditoria_global, errores_lectura
+
 
 def generar_certificado_pdf(datos_cert, ruta_firma_manual="AUTO"):
-linea = datos_cert["Linea"]
-info_linea = CONFIG_LINEAS[linea]
-ruta_plantilla = buscar_plantilla_real(info_linea)
-wb = openpyxl.load_workbook(ruta_plantilla, keep_vba=True)
-hoja = wb.active
-dt_prod = datetime.strptime(datos_cert["Fecha_Clean"], "%Y-%m-%d")
-fecha_prod_str = dt_prod.strftime("%d/%m/%Y")
-fecha_venc_str = dt_prod.replace(year=dt_prod.year + 2).strftime("%d/%m/%Y")
-lote_fecha_espacios = dt_prod.strftime("%d %m %Y")
-hora_colombia = datetime.now(ZoneInfo("America/Bogota")).strftime(
-"%d/%m/%Y %H:%M"
-)
-consecutivo_txt = datos_cert.get("Consecutivo_Anual", "")
-if consecutivo_txt:
-escribir_celda(hoja, "G2", consecutivo_txt, negrilla=True)
-escribir_celda(hoja, "H2", "")
-else:
-escribir_celda(hoja, "H2", "")
-escribir_celda(hoja, "I4", hora_colombia, negrilla=False)
-escribir_celda(hoja, "C9", datos_cert["Producto"], negrilla=False)
-escribir_celda(hoja, "C11", datos_cert["Embalaje"], negrilla=False)
-escribir_celda(
-hoja,
-"A13",
-f"{datos_cert['Rango_Lote']} ({fecha_prod_str} = {fecha_prod_str})",
-negrilla=False,
-)
-escribir_celda(
-hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
+  linea = datos_cert["Linea"]
+  info_linea = CONFIG_LINEAS[linea]
+  ruta_plantilla = buscar_plantilla_real(info_linea)
+
+  wb = openpyxl.load_workbook(ruta_plantilla, keep_vba=True)
+  hoja = wb.active
+
+  dt_prod = datetime.strptime(datos_cert["Fecha_Clean"], "%Y-%m-%d")
+  fecha_prod_str = dt_prod.strftime("%d/%m/%Y")
+  fecha_venc_str = dt_prod.replace(year=dt_prod.year + 2).strftime("%d/%m/%Y")
+  lote_fecha_espacios = dt_prod.strftime("%d %m %Y")
+  hora_colombia = datetime.now(ZoneInfo("America/Bogota")).strftime(
+      "%d/%m/%Y %H:%M"
+  )
+
+  consecutivo_txt = datos_cert.get("Consecutivo_Anual", "")
+  if consecutivo_txt:
+    escribir_celda(hoja, "G2", consecutivo_txt, negrilla=True)
+    escribir_celda(hoja, "H2", "")
+  else:
+    escribir_celda(hoja, "H2", "")
+
+  escribir_celda(hoja, "I4", hora_colombia, negrilla=False)
+  escribir_celda(hoja, "C9", datos_cert["Producto"], negrilla=False)
+  escribir_celda(hoja, "C11", datos_cert["Embalaje"], negrilla=False)
+
+  escribir_celda(
+      hoja,
+      "A13",
+      f"{datos_cert['Rango_Lote']} ({fecha_prod_str} = {fecha_prod_str})",
+      negrilla=False,
+  )
+  escribir_celda(hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
 )
 escribir_celda(hoja, "C14", lote_fecha_espacios, negrilla=False)
 escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
@@ -839,8 +858,7 @@ for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
 val = datos_cert.get(col_excel)
 if val is not None and pd.notna(val) and val != "":
 val_final = round(float(val)) if fmt_num == "0" else float(val)
-escribir_celda(
-hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
+escribir_celda(hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
 )
 os.makedirs("temp_pdf", exist_ok=True)
 todas_firmas = glob.glob("firmas/.")
@@ -908,15 +926,6 @@ check=True,
 os.rename(f"temp_pdf/temp_{id_limpio}.pdf", pdf_final)
 os.remove(excel_temp)
 return pdf_final
-
-==============================================================================
-
-
-6. INTERFAZ VISUAL WEB (CLIENTES + LABORATORIO + AUDITORÍA VBA)
-
-
-==============================================================================
-
 st.title("🌿 Portal de Certificados de Calidad - Incauca S.A.")
 st.caption("Consulta y descarga de certificados de calidad en formato PDF.")
 modo_laboratorio = False
@@ -982,9 +991,6 @@ df_certificados, df_auditoria_global, errores_lectura = cargar_y_ponderar_datos(
 if errores_lectura and modo_laboratorio:
 for err in errores_lectura:
 st.warning(err)
-
-Si está en Modo Laboratorio, mostrar pestañas de Certificados y Auditoría VBA
-
 if modo_laboratorio:
 tab_certs, tab_aud = st.tabs(
 ["📄 Certificados y Descarga", "🔍 Auditoría de Datos (Rev_data)"]
@@ -992,15 +998,6 @@ tab_certs, tab_aud = st.tabs(
 else:
 tab_certs = st.container()
 tab_aud = None
-
-==============================================================================
-
-
-PESTAÑA 1: CERTIFICADOS
-
-
-==============================================================================
-
 with tab_certs:
 if df_certificados.empty:
 archivos_l = glob.glob("datos/lotes//*.xlsx", recursive=True)
@@ -1120,15 +1117,6 @@ use_container_width=True,
 )
 except Exception as e:
 st.error(f"Error: {e}")
-
-==============================================================================
-
-
-PESTAÑA 2: AUDITORÍA DE DATOS (REEMPLAZO DE LAS 3 MACROS VBA)
-
-
-==============================================================================
-
 if modo_laboratorio and tab_aud is not None:
 with tab_aud:
 st.subheader("🔍 Auditoría de Calidad de Datos (Rev_data)")
@@ -1136,7 +1124,6 @@ st.write(
 "Revisión automática de rangos críticos, campos obligatorios y reglas"
 " de muestra compuesta antes de certificar."
 )
-# Opción 1: Auditar un archivo rápido sin subirlo al portal
 with st.expander("⚡ Auditar un archivo Excel rápido (sin publicarlo)"):
 archivo_test = st.file_uploader(
 "Selecciona el archivo exportado de Biosalc/SAP:",
@@ -1158,7 +1145,6 @@ err_t if not err_t.empty else df_res_t, use_container_width=True
 else:
 st.error("No se reconocieron las columnas de análisis en este archivo.")
 st.divider()
-# Opción 2: Resultados de auditoría de todos los archivos cargados en el portal
 if df_auditoria_global.empty:
 st.info("No hay archivos de análisis cargados para auditar.")
 else:
@@ -1182,7 +1168,11 @@ df_auditoria_global["Estado_Auditoria"] != "Muestra OK"
 st.metric(
 "Resumen General de Muestras",
 f"{total_filas_aud - total_err_aud} OK / {total_filas_aud} Total",
-delta=f"-{total_err_aud} con observaciones" if total_err_aud > 0 else "0 errores",
+delta=(
+f"-{total_err_aud} con observaciones"
+if total_err_aud > 0
+else "0 errores"
+),
 delta_color="inverse",
 )
 df_ver_aud = df_auditoria_global.copy()
@@ -1192,22 +1182,31 @@ if solo_errores:
 df_ver_aud = df_ver_aud[
 df_ver_aud["Estado_Auditoria"] != "Muestra OK"
 ]
-# Resaltar filas igual que en la macro (Amarillo fondo, Rojo texto)
 def estilo_rev_data(row):
 if row["Estado_Auditoria"] != "Muestra OK":
 return [
+(
 "background-color: #FFFFCC; color: #CC0000; font-weight: bold"
 if col == "Estado_Auditoria"
 else "background-color: #FFFFCC; color: #000000"
+)
 for col in row.index
 ]
 return [
+(
 "color: #008000; font-weight: bold"
 if col == "Estado_Auditoria"
 else ""
+)
 for col in row.index
 ]
-cols_ocultar = ["Fecha_Clean", "Hora_Clean", "Turno", "Analista_Firma", "Tipo_Analisis"]
+cols_ocultar = [
+"Fecha_Clean",
+"Hora_Clean",
+"Turno",
+"Analista_Firma",
+"Tipo_Analisis",
+]
 df_mostrar = df_ver_aud.drop(
 columns=[c for c in cols_ocultar if c in df_ver_aud.columns]
 )
@@ -1216,7 +1215,6 @@ df_mostrar.style.apply(estilo_rev_data, axis=1),
 use_container_width=True,
 height=450,
 )
-# Botón para descargar el reporte Rev_data en Excel
 buffer_excel = io.BytesIO()
 with pd.ExcelWriter(buffer_excel, engine="openpyxl") as writer:
 df_mostrar.to_excel(writer, sheet_name="Rev_data", index=False)
@@ -1226,3 +1224,4 @@ data=buffer_excel.getvalue(),
 file_name=f"Auditoria_Rev_data_{datetime.now().strftime('%Y%m%d')}.xlsx",
 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
+
