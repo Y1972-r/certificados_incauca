@@ -1,5 +1,3 @@
-from copy import copy
-from datetime import datetime, time
 import glob
 import io
 import json
@@ -7,12 +5,15 @@ import os
 import re
 import subprocess
 import unicodedata
+from copy import copy
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
+
 import openpyxl
-from openpyxl.drawing.image import Image as XLImage
 import pandas as pd
-from PIL import Image as PILImage, ImageChops
 import streamlit as st
+from openpyxl.drawing.image import Image as XLImage
+from PIL import Image as PILImage, ImageChops
 
 st.set_page_config(
     page_title="Certificados de Calidad - Incauca S.A.",
@@ -102,185 +103,185 @@ RUTA_REGISTRO_FIRMAS = "datos/asignacion_firmas.json"
 
 
 def _num_val(row, col):
-  if col not in row.index:
-    return None
-  val = row[col]
-  if pd.isna(val) or str(val).strip() == "":
-    return None
-  try:
-    return float(val)
-  except Exception:
-    return "NO_NUM"
+    if col not in row.index:
+        return None
+    val = row[col]
+    if pd.isna(val) or str(val).strip() == "":
+        return None
+    try:
+        return float(val)
+    except Exception:
+        return "NO_NUM"
 
 
 def _add_err(errores, msg):
-  if msg not in errores:
-    errores.append(msg)
+    if msg not in errores:
+        errores.append(msg)
 
 
 def auditar_fila_crudo_seco(row):
-  errores = list()
-  cols_req = [
-      "PHAz.CruSeco",
-      "BxCol.Az.C.S",
-      "Color Az.C.S",
-      "Turb. Az.C.S",
-      "Gramos AzSO2",
-      "SO2.Az.C.Sec",
-      "TempCondcsf",
-      "Ceniz.Az.C.S",
-      "HuAz.CruSeMR",
-      "Pol. Az.C.S",
-      "Dens.Az.C.Se",
-      "AR AzCr Seco",
-      "Sed.AzCrSeco",
-      "LimallCrSeco",
-      "Gra.AcCS.Tot",
-  ]
-  vals = {c: _num_val(row, c) for c in cols_req}
-  if any(v is None for v in vals.values()):
-    return "Faltan datos en la fila"
-  for c, v in vals.items():
-    if v == "NO_NUM":
-      _add_err(errores, f"Valor no numérico en {c}")
-  if errores:
-    return " | ".join(errores)
+    errores = []
+    cols_req = [
+        "PHAz.CruSeco",
+        "BxCol.Az.C.S",
+        "Color Az.C.S",
+        "Turb. Az.C.S",
+        "Gramos AzSO2",
+        "SO2.Az.C.Sec",
+        "TempCondcsf",
+        "Ceniz.Az.C.S",
+        "HuAz.CruSeMR",
+        "Pol. Az.C.S",
+        "Dens.Az.C.Se",
+        "AR AzCr Seco",
+        "Sed.AzCrSeco",
+        "LimallCrSeco",
+        "Gra.AcCS.Tot",
+    ]
+    vals = {c: _num_val(row, c) for c in cols_req}
+    if any(v is None for v in vals.values()):
+        return "Faltan datos en la fila"
+    for c, v in vals.items():
+        if v == "NO_NUM":
+            _add_err(errores, f"Valor no numérico en {c}")
+    if errores:
+        return " | ".join(errores)
 
-  if vals["PHAz.CruSeco"] < 6.0 or vals["PHAz.CruSeco"] > 7.5:
-    _add_err(errores, "Error pH (Fuera de 6.0 - 7.5)")
-  if vals["BxCol.Az.C.S"] != 10:
-    _add_err(errores, "Error Brix (Debe ser igual a 10)")
-  if vals["Color Az.C.S"] < 1500 or vals["Color Az.C.S"] > 7000:
-    _add_err(errores, "Error Color (Fuera de 1500 - 7000)")
-  if vals["Turb. Az.C.S"] < 400 or vals["Turb. Az.C.S"] > 2000:
-    _add_err(errores, "Error Turbidez (Fuera de 400 - 2000)")
-  if vals["Gramos AzSO2"] != 40:
-    _add_err(errores, "Error Gramos SO2 (Debe ser igual a 40)")
-  if vals["SO2.Az.C.Sec"] < 0.01 or vals["SO2.Az.C.Sec"] > 9.3:
-    _add_err(errores, "Error SO2 (Fuera de 0.01 - 9.3)")
-  if vals["TempCondcsf"] != 20:
-    _add_err(errores, "Error Temp. Conductividad (Debe ser 20)")
-  if vals["Ceniz.Az.C.S"] < 0.01 or vals["Ceniz.Az.C.S"] > 0.68:
-    _add_err(errores, "Error Cenizas (Fuera de 0.01 - 0.680)")
-  if vals["HuAz.CruSeMR"] < 0.007 or vals["HuAz.CruSeMR"] > 0.9:
-    _add_err(errores, "Error Humedad (Fuera de 0.007 - 0.9)")
-  if vals["Pol. Az.C.S"] < 96.05 or vals["Pol. Az.C.S"] > 99.5:
-    _add_err(errores, "Error Polarización (Fuera de 96.05 - 99.50)")
-  if vals["Dens.Az.C.Se"] < 0.7 or vals["Dens.Az.C.Se"] > 0.9:
-    _add_err(errores, "Error Densidad (Fuera de 0.7 - 0.9)")
-  if vals["AR AzCr Seco"] < 0.06 or vals["AR AzCr Seco"] > 0.3:
-    _add_err(errores, "Error Azúcar Reductor (Fuera de 0.060 - 0.300)")
-  if vals["Sed.AzCrSeco"] < 1 or vals["Sed.AzCrSeco"] > 80:
-    _add_err(errores, "Error Sedimento (Fuera de 1 - 80)")
-  if vals["LimallCrSeco"] < 1 or vals["LimallCrSeco"] > 10:
-    _add_err(errores, "Error Limaduras (Fuera de 1 - 10)")
-  if vals["Gra.AcCS.Tot"] != 100:
-    _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
-  return "Muestra OK" if not errores else " | ".join(errores)
+    if vals["PHAz.CruSeco"] < 6.0 or vals["PHAz.CruSeco"] > 7.5:
+        _add_err(errores, "Error pH (Fuera de 6.0 - 7.5)")
+    if vals["BxCol.Az.C.S"] != 10:
+        _add_err(errores, "Error Brix (Debe ser igual a 10)")
+    if vals["Color Az.C.S"] < 1500 or vals["Color Az.C.S"] > 7000:
+        _add_err(errores, "Error Color (Fuera de 1500 - 7000)")
+    if vals["Turb. Az.C.S"] < 400 or vals["Turb. Az.C.S"] > 2000:
+        _add_err(errores, "Error Turbidez (Fuera de 400 - 2000)")
+    if vals["Gramos AzSO2"] != 40:
+        _add_err(errores, "Error Gramos SO2 (Debe ser igual a 40)")
+    if vals["SO2.Az.C.Sec"] < 0.01 or vals["SO2.Az.C.Sec"] > 9.3:
+        _add_err(errores, "Error SO2 (Fuera de 0.01 - 9.3)")
+    if vals["TempCondcsf"] != 20:
+        _add_err(errores, "Error Temp. Conductividad (Debe ser 20)")
+    if vals["Ceniz.Az.C.S"] < 0.01 or vals["Ceniz.Az.C.S"] > 0.68:
+        _add_err(errores, "Error Cenizas (Fuera de 0.01 - 0.680)")
+    if vals["HuAz.CruSeMR"] < 0.007 or vals["HuAz.CruSeMR"] > 0.9:
+        _add_err(errores, "Error Humedad (Fuera de 0.007 - 0.9)")
+    if vals["Pol. Az.C.S"] < 96.05 or vals["Pol. Az.C.S"] > 99.5:
+        _add_err(errores, "Error Polarización (Fuera de 96.05 - 99.50)")
+    if vals["Dens.Az.C.Se"] < 0.7 or vals["Dens.Az.C.Se"] > 0.9:
+        _add_err(errores, "Error Densidad (Fuera de 0.7 - 0.9)")
+    if vals["AR AzCr Seco"] < 0.06 or vals["AR AzCr Seco"] > 0.3:
+        _add_err(errores, "Error Azúcar Reductor (Fuera de 0.060 - 0.300)")
+    if vals["Sed.AzCrSeco"] < 1 or vals["Sed.AzCrSeco"] > 80:
+        _add_err(errores, "Error Sedimento (Fuera de 1 - 80)")
+    if vals["LimallCrSeco"] < 1 or vals["LimallCrSeco"] > 10:
+        _add_err(errores, "Error Limaduras (Fuera de 1 - 10)")
+    if vals["Gra.AcCS.Tot"] != 100:
+        _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
+    return "Muestra OK" if not errores else " | ".join(errores)
 
 
 def auditar_fila_blanco_especial(row):
-  errores = list()
-  cols_req = [
-      "PHAzucar B.E",
-      "BxCoAzBcoEsp",
-      "Color Az.B.E",
-      "Turb. Az.B.E",
-      "Pol. Az. B.E",
-      "Hum.R.Az.B.E",
-      "C.Sln.Az.B.E",
-      "C.AguaAz.B.E",
-      "TempCondabe",
-      "Pe.MtaSABcEs",
-      "CenCo.Az.Bes",
-      "SO2.Az.B.E",
-      "AR Bco Esp",
-      "SedAzBcoEsp",
-      "LimadAz.BE",
-      "Gra.AcBE.Tot",
-      "Dens.Az.B.E",
-      "WMtraSedAzBE",
-      "PeMtraAzLim",
-      "C.V. Az.B.E",
-  ]
-  vals = {c: _num_val(row, c) for c in cols_req}
-  if any(v is None for v in vals.values()):
-    return "Faltan datos en la fila"
-  for c, v in vals.items():
-    if v == "NO_NUM":
-      _add_err(errores, f"Valor no numérico en {c}")
-  if errores:
-    return " | ".join(errores)
+    errores = []
+    cols_req = [
+        "PHAzucar B.E",
+        "BxCoAzBcoEsp",
+        "Color Az.B.E",
+        "Turb. Az.B.E",
+        "Pol. Az. B.E",
+        "Hum.R.Az.B.E",
+        "C.Sln.Az.B.E",
+        "C.AguaAz.B.E",
+        "TempCondabe",
+        "Pe.MtaSABcEs",
+        "CenCo.Az.Bes",
+        "SO2.Az.B.E",
+        "AR Bco Esp",
+        "SedAzBcoEsp",
+        "LimadAz.BE",
+        "Gra.AcBE.Tot",
+        "Dens.Az.B.E",
+        "WMtraSedAzBE",
+        "PeMtraAzLim",
+        "C.V. Az.B.E",
+    ]
+    vals = {c: _num_val(row, c) for c in cols_req}
+    if any(v is None for v in vals.values()):
+        return "Faltan datos en la fila"
+    for c, v in vals.items():
+        if v == "NO_NUM":
+            _add_err(errores, f"Valor no numérico en {c}")
+    if errores:
+        return " | ".join(errores)
 
-  if vals["PHAzucar B.E"] < 6.0 or vals["PHAzucar B.E"] > 7.2:
-    _add_err(errores, "Error pH (Fuera de 6.0 - 7.2)")
-  if vals["BxCoAzBcoEsp"] != 50:
-    _add_err(errores, "Error Brix (Debe ser igual a 50)")
-  if vals["Color Az.B.E"] < 10 or vals["Color Az.B.E"] > 177:
-    _add_err(errores, "Error Color (Fuera de 10 - 177)")
-  if vals["Turb. Az.B.E"] < 2 or vals["Turb. Az.B.E"] > 75:
-    _add_err(errores, "Error Turbidez (Fuera de 2 - 75)")
-  if vals["Pol. Az. B.E"] < 99.75 or vals["Pol. Az. B.E"] > 99.99:
-    _add_err(errores, "Error Polarización (Fuera de 99.75 - 99.99)")
-  if vals["Hum.R.Az.B.E"] < 0.008 or vals["Hum.R.Az.B.E"] > 0.055:
-    _add_err(errores, "Error Humedad (Fuera de 0.008 - 0.055)")
-  if vals["C.Sln.Az.B.E"] < 5 or vals["C.Sln.Az.B.E"] > 30:
-    _add_err(errores, "Error Cond. Solución (Fuera de 5 - 30)")
-  if vals["C.AguaAz.B.E"] < 0.2 or vals["C.AguaAz.B.E"] >= 2:
-    _add_err(errores, "Error Cond. Agua (Fuera de 0.20 - <2)")
-  if vals["TempCondabe"] != 20:
-    _add_err(errores, "Error Temp. Conductividad (Debe ser 20)")
-  if vals["Pe.MtaSABcEs"] != 40:
-    _add_err(errores, "Error Peso Muestra (Debe ser 40)")
-  if vals["CenCo.Az.Bes"] < 0.001 or vals["CenCo.Az.Bes"] > 0.097:
-    _add_err(errores, "Error Cenizas (Fuera de 0.001 - 0.097)")
-  if vals["SO2.Az.B.E"] < 0.01 or vals["SO2.Az.B.E"] > 9.3:
-    _add_err(errores, "Error SO2 (Fuera de 0.01 - 9.30)")
-  if vals["AR Bco Esp"] < 0.002 or vals["AR Bco Esp"] > 0.049:
-    _add_err(errores, "Error Azúcar Reductor (Fuera de 0.002 - 0.049)")
-  if vals["SedAzBcoEsp"] < 1 or vals["SedAzBcoEsp"] > 35:
-    _add_err(errores, "Error Sedimento (Fuera de 1 - 35)")
-  if vals["LimadAz.BE"] < 0.3 or vals["LimadAz.BE"] > 10:
-    _add_err(errores, "Error Limaduras (Fuera de 0.3 - 10)")
-  if vals["Gra.AcBE.Tot"] != 100:
-    _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
-  if vals["Dens.Az.B.E"] < 0.7 or vals["Dens.Az.B.E"] > 0.9:
-    _add_err(errores, "Error Densidad (Fuera de 0.700 - 0.900)")
-  if vals["WMtraSedAzBE"] != 300:
-    _add_err(errores, "Error Peso Muestra Sedimento (Debe ser 300)")
-  if vals["PeMtraAzLim"] != 1000:
-    _add_err(errores, "Error Peso Muestra Limaduras (Debe ser 1000)")
-  if vals["C.V. Az.B.E"] < 22 or vals["C.V. Az.B.E"] > 48:
-    _add_err(errores, "Error C.V. (Fuera de 22 - 48)")
-  return "Muestra OK" if not errores else " | ".join(errores)
+    if vals["PHAzucar B.E"] < 6.0 or vals["PHAzucar B.E"] > 7.2:
+        _add_err(errores, "Error pH (Fuera de 6.0 - 7.2)")
+    if vals["BxCoAzBcoEsp"] != 50:
+        _add_err(errores, "Error Brix (Debe ser igual a 50)")
+    if vals["Color Az.B.E"] < 10 or vals["Color Az.B.E"] > 177:
+        _add_err(errores, "Error Color (Fuera de 10 - 177)")
+    if vals["Turb. Az.B.E"] < 2 or vals["Turb. Az.B.E"] > 75:
+        _add_err(errores, "Error Turbidez (Fuera de 2 - 75)")
+    if vals["Pol. Az. B.E"] < 99.75 or vals["Pol. Az. B.E"] > 99.99:
+        _add_err(errores, "Error Polarización (Fuera de 99.75 - 99.99)")
+    if vals["Hum.R.Az.B.E"] < 0.008 or vals["Hum.R.Az.B.E"] > 0.055:
+        _add_err(errores, "Error Humedad (Fuera de 0.008 - 0.055)")
+    if vals["C.Sln.Az.B.E"] < 5 or vals["C.Sln.Az.B.E"] > 30:
+        _add_err(errores, "Error Cond. Solución (Fuera de 5 - 30)")
+    if vals["C.AguaAz.B.E"] < 0.2 or vals["C.AguaAz.B.E"] >= 2:
+        _add_err(errores, "Error Cond. Agua (Fuera de 0.20 - <2)")
+    if vals["TempCondabe"] != 20:
+        _add_err(errores, "Error Temp. Conductividad (Debe ser 20)")
+    if vals["Pe.MtaSABcEs"] != 40:
+        _add_err(errores, "Error Peso Muestra (Debe ser 40)")
+    if vals["CenCo.Az.Bes"] < 0.001 or vals["CenCo.Az.Bes"] > 0.097:
+        _add_err(errores, "Error Cenizas (Fuera de 0.001 - 0.097)")
+    if vals["SO2.Az.B.E"] < 0.01 or vals["SO2.Az.B.E"] > 9.3:
+        _add_err(errores, "Error SO2 (Fuera de 0.01 - 9.30)")
+    if vals["AR Bco Esp"] < 0.002 or vals["AR Bco Esp"] > 0.049:
+        _add_err(errores, "Error Azúcar Reductor (Fuera de 0.002 - 0.049)")
+    if vals["SedAzBcoEsp"] < 1 or vals["SedAzBcoEsp"] > 35:
+        _add_err(errores, "Error Sedimento (Fuera de 1 - 35)")
+    if vals["LimadAz.BE"] < 0.3 or vals["LimadAz.BE"] > 10:
+        _add_err(errores, "Error Limaduras (Fuera de 0.3 - 10)")
+    if vals["Gra.AcBE.Tot"] != 100:
+        _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
+    if vals["Dens.Az.B.E"] < 0.7 or vals["Dens.Az.B.E"] > 0.9:
+        _add_err(errores, "Error Densidad (Fuera de 0.700 - 0.900)")
+    if vals["WMtraSedAzBE"] != 300:
+        _add_err(errores, "Error Peso Muestra Sedimento (Debe ser 300)")
+    if vals["PeMtraAzLim"] != 1000:
+        _add_err(errores, "Error Peso Muestra Limaduras (Debe ser 1000)")
+    if vals["C.V. Az.B.E"] < 22 or vals["C.V. Az.B.E"] > 48:
+        _add_err(errores, "Error C.V. (Fuera de 22 - 48)")
+    return "Muestra OK" if not errores else " | ".join(errores)
 
 
 def auditar_fila_blanco(row):
-  errores = list()
-  cols_all = [
-      "PHAzucar Bco",
-      "AnchoCelda",
-      "Color Az.Bco",
-      "Turb. Az.Bco",
-      "Hum.R.Az.Bco",
-      "Pol. Az. Bco",
-      "TempCondbc",
-      "Ceniz.Az.Bco",
-      "Gramos AzSO2",
-      "SO2.Az.Bco",
-      "Dens.Az.Bco",
-      "AR Az Bco",
-      "PeMtraSedSuc",
-      "SedAzSucro",
-      "PeMtraAzLim",
-      "LimadAz.Bco",
-      "C.V. Az.Bco",
-      "Gra.AcBcoTot",
-  ]
-  vals = {c: _num_val(row, c) for c in cols_all}
-  for c, v in vals.items():
-    if v == "NO_NUM":
-      _add_err(errores, f"Valor no numérico en {c}")
+    errores = []
+    cols_all = [
+        "PHAzucar Bco",
+        "AnchoCelda",
+        "Color Az.Bco",
+        "Turb. Az.Bco",
+        "Hum.R.Az.Bco",
+        "Pol. Az. Bco",
+        "TempCondbc",
+"Ceniz.Az.Bco",
+"Gramos AzSO2",
+"SO2.Az.Bco",
+"Dens.Az.Bco",
+"AR Az Bco",
+"PeMtraSedSuc",
+"SedAzSucro",
+"PeMtraAzLim",
+"LimadAz.Bco",
+"C.V. Az.Bco",
+"Gra.AcBcoTot",
+]
+vals = {c: _num_val(row, c) for c in cols_all}
+for c, v in vals.items():
+if v == "NO_NUM":
+_add_err(errores, f"Valor no numérico en {c}")
 if vals["PHAzucar Bco"] is None:
 _add_err(errores, "Falta PHAzucar Bco")
 if vals["AnchoCelda"] is None:
@@ -309,7 +310,7 @@ req_pol = [
 ("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
 ("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
 ("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
-("LimadAz.Bco", "Falta LimadAz.Bco (Req. Pol)"),
+("LimadAz.Bco", "Falta LimadAz.Bco (Req. por Pol)"),
 ("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
 ("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
 ]
@@ -353,9 +354,7 @@ cols_excluir = {
 "Templa Crudo",
 }
 cols_datos = [c for c in df_an.columns if c not in cols_excluir]
-
-Ignorar filas donde ninguna columna de análisis tiene datos registrados
-
+# Ignorar filas donde ninguna columna de análisis tiene datos registrados
 if cols_datos:
 df_filtrado = df_an.dropna(subset=cols_datos, how="all").copy()
 df_filtrado = df_filtrado[
@@ -534,7 +533,7 @@ diff = ImageChops.difference(img.convert("RGB"), fondo.convert("RGB"))
 caja = diff.getbbox()
 if caja:
 img = img.crop(caja)
-nuevos_datos = list()
+nuevos_datos = []
 for r, g, b, a in img.getdata():
 if r > 240 and g > 240 and b > 240:
 nuevos_datos.append((255, 255, 255, 0))
@@ -580,8 +579,8 @@ return df_an, emitido_por
 @st.cache_data(ttl=60)
 def cargar_y_ponderar_datos():
 archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
-registros_lotes = list()
-errores_lectura = list()
+registros_lotes = []
+errores_lectura = []
 for ruta in archivos_lotes:
 try:
 df_raw = pd.read_excel(ruta)
@@ -617,8 +616,8 @@ pd.to_numeric(row.get("Cant. Conv."), errors="coerce") or 0
 except Exception as e:
 errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
 archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
-lista_analisis = list()
-lista_auditorias = list()
+lista_analisis = []
+lista_auditorias = []
 for ruta in archivos_analisis:
 try:
 df_an, emitido_por = leer_excel_analisis_limpio(ruta)
@@ -656,7 +655,7 @@ df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
 subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
 )
 df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
-certificados_diarios = list()
+certificados_diarios = []
 cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
 for (fecha, linea, cod_emb), grupo in df_lotes.groupby(
 ["Fecha_Clean", "Linea", "Codigo_Emb"]
@@ -740,7 +739,7 @@ registro_cert["Aprobado"] = False
 registro_cert["Motivo_Rechazo"] = (
 "Sin muestra compuesta asociada en el día"
 )
-fallos_especificacion = list()
+fallos_especificacion = []
 for _, col_excel, fmt_num, req_min, req_max in info_linea["celdas"]:
 valor_pond = None
 if col_excel in cruce.columns:
@@ -930,7 +929,7 @@ archivos_an_up = st.file_uploader(
 if st.button("Guardar y Actualizar Portal", use_container_width=True):
 os.makedirs(f"datos/lotes/{mes_destino}", exist_ok=True)
 os.makedirs(f"datos/analisis/{mes_destino}", exist_ok=True)
-fechas_actualizadas = list()
+fechas_actualizadas = []
 for f in archivos_lotes_up:
 ruta_guardada = f"datos/lotes/{mes_destino}/{f.name}"
 with open(ruta_guardada, "wb") as out:
@@ -995,7 +994,7 @@ df_certificados
 if ver_bloqueados
 else df_certificados[df_certificados["Aprobado"] == True]
 )
-col_f1, col_f2 = st.columns([1, 2])
+col_f1, col_f2 = st.columns(2)
 with col_f1:
 meses_disp = sorted(df_visible["Mes"].unique(), reverse=True)
 if not meses_disp:
@@ -1058,7 +1057,7 @@ if not df_filtrado.empty:
 st.subheader("3️⃣ Certificados Disponibles:")
 for idx, row in df_filtrado.iterrows():
 with st.container(border=True):
-c1, c2, c3 = st.columns([2, 4, 2])
+c1, c2, c3 = st.columns([2, 2, 1.5])
 c1.markdown(
 f"📅 Fecha: {datetime.strptime(row['Fecha_Clean'], '%Y-%m-%d').strftime('%d/%m/%Y')}\n\n"
 f"📦 Código: {row['Codigo_Emb']}"
@@ -1128,7 +1127,7 @@ st.divider()
 if df_auditoria_global.empty:
 st.info("No hay archivos de análisis cargados para auditar.")
 else:
-col_a1, col_a2, col_a3 = st.columns([1.5, 1.5, 2])
+col_a1, col_a2, col_a3 = st.columns([2, 2, 2])
 with col_a1:
 tipos_disp = ["Todos"] + sorted(
 df_auditoria_global["Tipo_Azucar"].unique().tolist()
@@ -1211,3 +1210,4 @@ data=buffer_excel.getvalue(),
 file_name=f"Auditoria_Rev_data_{datetime.now().strftime('%Y%m%d')}.xlsx",
 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
+
