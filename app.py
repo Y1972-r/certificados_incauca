@@ -243,7 +243,7 @@ def auditar_fila_blanco_especial(row):
   if vals["Gra.AcBE.Tot"] != 100:
     _add_err(errores, "Error Granulometría Total (Debe sumar 100%)")
   if vals["Dens.Az.B.E"] < 0.7 or vals["Dens.Az.B.E"] > 0.9:
-    _add_err(errores, "Error Densidad (Fuera de 0.800 - 0.900)")
+    _add_err(errores, "Error Densidad (Fuera de 0.700 - 0.900)")
   if vals["WMtraSedAzBE"] != 300:
     _add_err(errores, "Error Peso Muestra Sedimento (Debe ser 300)")
   if vals["PeMtraAzLim"] != 1000:
