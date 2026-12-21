@@ -373,32 +373,7 @@ def ejecutar_auditoria_dataframe(df_an):
 
   if df_filtrado.empty:
     return None, pd.DataFrame()
-
-  if (
-      "Pol. Az.C.S" in df_filtrado.columns
-      or "PHAz.CruSeco" in df_filtrado.columns
-  ):
-    tipo = "Crudo Seco"
-    estados = df_filtrado.apply(auditar_fila_crudo_seco, axis=1)
-  elif (
-      "Pol. Az. B.E" in df_filtrado.columns
-      or "PHAzucar B.E" in df_filtrado.columns
-  ):
-    tipo = "Blanco Especial"
-    estados = df_filtrado.apply(auditar_fila_blanco_especial, axis=1)
-  elif (
-      "Pol. Az. Bco" in df_filtrado.columns
-      or "PHAzucar Bco" in df_filtrado.columns
-  ):
-    tipo = "Blanco"
-    estados = df_filtrado.apply(auditar_fila_blanco, axis=1)
-  else:
-    return None, pd.DataFrame()
-
-  df_res = df_filtrado.copy()
-  df_res.insert(0, "Estado_Auditoria", estados)
-  return tipo, df_res
- 
+   
 def cargar_asignacion_firmas():
   if os.path.exists(RUTA_REGISTRO_FIRMAS):
     try:
