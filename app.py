@@ -354,7 +354,6 @@ cols_excluir = {
 "Templa Crudo",
 }
 cols_datos = [c for c in df_an.columns if c not in cols_excluir]
-# Ignorar filas donde ninguna columna de análisis tiene datos registrados
 if cols_datos:
 df_filtrado = df_an.dropna(subset=cols_datos, how="all").copy()
 df_filtrado = df_filtrado[
@@ -367,22 +366,13 @@ else:
 df_filtrado = df_an.copy()
 if df_filtrado.empty:
 return None, pd.DataFrame()
-if (
-"Pol. Az.C.S" in df_filtrado.columns
-or "PHAz.CruSeco" in df_filtrado.columns
-):
+if "Pol. Az.C.S" in df_filtrado.columns or "PHAz.CruSeco" in df_filtrado.columns:
 tipo = "Crudo Seco"
 estados = df_filtrado.apply(auditar_fila_crudo_seco, axis=1)
-elif (
-"Pol. Az. B.E" in df_filtrado.columns
-or "PHAzucar B.E" in df_filtrado.columns
-):
+elif "Pol. Az. B.E" in df_filtrado.columns or "PHAzucar B.E" in df_filtrado.columns:
 tipo = "Blanco Especial"
 estados = df_filtrado.apply(auditar_fila_blanco_especial, axis=1)
-elif (
-"Pol. Az. Bco" in df_filtrado.columns
-or "PHAzucar Bco" in df_filtrado.columns
-):
+elif "Pol. Az. Bco" in df_filtrado.columns or "PHAzucar Bco" in df_filtrado.columns:
 tipo = "Blanco"
 estados = df_filtrado.apply(auditar_fila_blanco, axis=1)
 else:
@@ -599,7 +589,8 @@ emb_txt = str(row.get("Embalaje", "")).strip()
 cod_emb = extraer_codigo_embalaje(emb_txt)
 linea = clasificar_linea(cod_emb)
 if hora_c and linea:
-registros_lotes.append({
+registros_lotes.append(
+{
 "Fecha_Clean": fecha_actual,
 "Hora_Clean": hora_c,
 "Turno": obtener_turno(hora_c),
@@ -607,12 +598,20 @@ registros_lotes.append({
 "Codigo_Emb": cod_emb,
 "Embalaje": emb_txt,
 "Producto": str(row.get("Producto", "")).strip(),
-"Inicial": pd.to_numeric(row.get("Inicial"), errors="coerce"),
-"Final": pd.to_numeric(row.get("Final"), errors="coerce"),
-"Cant_Conv": (
-pd.to_numeric(row.get("Cant. Conv."), errors="coerce") or 0
+"Inicial": pd.to_numeric(
+row.get("Inicial"), errors="coerce"
 ),
-})
+"Final": pd.to_numeric(
+row.get("Final"), errors="coerce"
+),
+"Cant_Conv": (
+pd.to_numeric(
+row.get("Cant. Conv."), errors="coerce"
+)
+or 0
+),
+}
+)
 except Exception as e:
 errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
 archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
@@ -1127,7 +1126,7 @@ st.divider()
 if df_auditoria_global.empty:
 st.info("No hay archivos de análisis cargados para auditar.")
 else:
-col_a1, col_a2, col_a3 = st.columns([2, 2, 2])
+col_a1, col_a2, col_a3 = st.columns([2, 2, 1.5])
 with col_a1:
 tipos_disp = ["Todos"] + sorted(
 df_auditoria_global["Tipo_Azucar"].unique().tolist()
@@ -1154,8 +1153,7 @@ else "0 errores"
 ),
 delta_color="inverse",
 )
-df_ver
-_aud = df_auditoria_global.copy()
+df_ver_aud = df_auditoria_global.copy()
 if tipo_aud_sel != "Todos":
 df_ver_aud = df_ver_aud[df_ver_aud["Tipo_Azucar"] == tipo_aud_sel]
 if solo_errores:
