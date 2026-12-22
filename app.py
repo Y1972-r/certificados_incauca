@@ -266,238 +266,260 @@ def auditar_fila_blanco(row):
         "Hum.R.Az.Bco",
         "Pol. Az. Bco",
         "TempCondbc",
-"Ceniz.Az.Bco",
-"Gramos AzSO2",
-"SO2.Az.Bco",
-"Dens.Az.Bco",
-"AR Az Bco",
-"PeMtraSedSuc",
-"SedAzSucro",
-"PeMtraAzLim",
-"LimadAz.Bco",
-"C.V. Az.Bco",
-"Gra.AcBcoTot",
-]
-vals = {c: _num_val(row, c) for c in cols_all}
-for c, v in vals.items():
-if v == "NO_NUM":
-_add_err(errores, f"Valor no numérico en {c}")
-if vals["PHAzucar Bco"] is None:
-_add_err(errores, "Falta PHAzucar Bco")
-if vals["AnchoCelda"] is None:
-_add_err(errores, "Falta AnchoCelda")
-if vals["Color Az.Bco"] is None:
-_add_err(errores, "Falta Color Az.Bco")
-if vals["Turb. Az.Bco"] is None:
-_add_err(errores, "Falta Turb. Az.Bco")
-if vals["Hum.R.Az.Bco"] is None:
-_add_err(errores, "Falta Hum.R.Az.Bco")
-if vals["SedAzSucro"] is None:
-_add_err(errores, "Falta SedAzSucro")
-if vals["Pol. Az. Bco"] is not None:
-req_pol = [
-("AnchoCelda", "Falta AnchoCelda (Req. por Pol)"),
-("PHAzucar Bco", "Falta PHAzucar Bco (Req. por Pol)"),
-("Color Az.Bco", "Falta Color Az.Bco (Req. por Pol)"),
-("Turb. Az.Bco", "Falta Turb. Az.Bco (Req. por Pol)"),
-("Hum.R.Az.Bco", "Falta Hum.R.Az.Bco (Req. por Pol)"),
-("TempCondbc", "Falta TempCondbc (Req. por Pol)"),
-("Ceniz.Az.Bco", "Falta Ceniz.Az.Bco (Req. por Pol)"),
-("Gramos AzSO2", "Falta Gramos AzSO2 (Req. por Pol)"),
-("SO2.Az.Bco", "Falta SO2.Az.Bco (Req. por Pol)"),
-("Dens.Az.Bco", "Falta Dens.Az.Bco (Req. por Pol)"),
-("AR Az Bco", "Falta AR Az Bco (Req. por Pol)"),
-("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
-("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
-("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
-("LimadAz.Bco", "Falta LimadAz.Bco (Req. por Pol)"),
-("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
-("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
-]
-for col_k, msg_k in req_pol:
-if vals[col_k] is None:
-_add_err(errores, msg_k)
-def _chk(col_k, cond, msg):
-v = vals[col_k]
-if isinstance(v, float) and cond(v):
-_add_err(errores, msg)
-_chk("PHAzucar Bco", lambda v: v < 6.0 or v > 7.6, "PH fuera de rango (6.0-7.6)")
-_chk("AnchoCelda", lambda v: v != 1, "AnchoCelda != 1")
-_chk("Color Az.Bco", lambda v: v < 15 or v > 393, "Color fuera de rango (15-393)")
-_chk("Turb. Az.Bco", lambda v: v < 2 or v > 243, "Turbidez fuera de rango (2-243)")
-_chk("Hum.R.Az.Bco", lambda v: v < 0.005 or v > 0.064, "Humedad fuera de rango (0.005-0.064)")
-_chk("Pol. Az. Bco", lambda v: v < 99.46 or v > 99.99, "Pol fuera de rango (99.46-99.99)")
-_chk("TempCondbc", lambda v: v != 20, "TempCondbc != 20")
-_chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
-_chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
-_chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
-_chk("Dens.Az.Bco", lambda v: v < 0.7 or v > 0.94, "Densidad fuera de rango (0.7-0.94)")
-_chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
-_chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
-_chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
-_chk("PeMtraAzLim", lambda v: v != 1000, "PeMtraAzLim != 1000")
-_chk("LimadAz.Bco", lambda v: v < 0.3 or v > 10, "Limad fuera de rango (0.3-10)")
-_chk("C.V. Az.Bco", lambda v: v < 20 or v > 50, "C.V. fuera de rango (20-50)")
-_chk("Gra.AcBcoTot", lambda v: v != 100, "Gra.AcBcoTot != 100")
-return "Muestra OK" if not errores else " | ".join(errores)
+        "Ceniz.Az.Bco",
+        "Gramos AzSO2",
+        "SO2.Az.Bco",
+        "Dens.Az.Bco",
+        "AR Az Bco",
+        "PeMtraSedSuc",
+        "SedAzSucro",
+        "PeMtraAzLim",
+        "LimadAz.Bco",
+        "C.V. Az.Bco",
+        "Gra.AcBcoTot",
+    ]
+    vals = {c: _num_val(row, c) for c in cols_all}
+    for c, v in vals.items():
+        if v == "NO_NUM":
+            _add_err(errores, f"Valor no numérico en {c}")
+    if vals["PHAzucar Bco"] is None:
+        _add_err(errores, "Falta PHAzucar Bco")
+    if vals["AnchoCelda"] is None:
+        _add_err(errores, "Falta AnchoCelda")
+    if vals["Color Az.Bco"] is None:
+        _add_err(errores, "Falta Color Az.Bco")
+    if vals["Turb. Az.Bco"] is None:
+        _add_err(errores, "Falta Turb. Az.Bco")
+    if vals["Hum.R.Az.Bco"] is None:
+        _add_err(errores, "Falta Hum.R.Az.Bco")
+    if vals["SedAzSucro"] is None:
+        _add_err(errores, "Falta SedAzSucro")
+    if vals["Pol. Az. Bco"] is not None:
+        req_pol = [
+            ("AnchoCelda", "Falta AnchoCelda (Req. por Pol)"),
+            ("PHAzucar Bco", "Falta PHAzucar Bco (Req. por Pol)"),
+            ("Color Az.Bco", "Falta Color Az.Bco (Req. por Pol)"),
+            ("Turb. Az.Bco", "Falta Turb. Az.Bco (Req. por Pol)"),
+            ("Hum.R.Az.Bco", "Falta Hum.R.Az.Bco (Req. por Pol)"),
+            ("TempCondbc", "Falta TempCondbc (Req. por Pol)"),
+            ("Ceniz.Az.Bco", "Falta Ceniz.Az.Bco (Req. por Pol)"),
+            ("Gramos AzSO2", "Falta Gramos AzSO2 (Req. por Pol)"),
+            ("SO2.Az.Bco", "Falta SO2.Az.Bco (Req. por Pol)"),
+            ("Dens.Az.Bco", "Falta Dens.Az.Bco (Req. por Pol)"),
+            ("AR Az Bco", "Falta AR Az Bco (Req. por Pol)"),
+            ("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
+            ("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
+            ("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
+            ("LimadAz.Bco", "Falta LimadAz.Bco (Req. por Pol)"),
+            ("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
+            ("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
+        ]
+        for col_k, msg_k in req_pol:
+            if vals[col_k] is None:
+                _add_err(errores, msg_k)
+
+    def _chk(col_k, cond, msg):
+        v = vals[col_k]
+        if isinstance(v, float) and cond(v):
+            _add_err(errores, msg)
+
+    _chk("PHAzucar Bco", lambda v: v < 6.0 or v > 7.6, "PH fuera de rango (6.0-7.6)")
+    _chk("AnchoCelda", lambda v: v != 1, "AnchoCelda != 1")
+    _chk("Color Az.Bco", lambda v: v < 15 or v > 393, "Color fuera de rango (15-393)")
+    _chk("Turb. Az.Bco", lambda v: v < 2 or v > 243, "Turbidez fuera de rango (2-243)")
+    _chk("Hum.R.Az.Bco", lambda v: v < 0.005 or v > 0.064, "Humedad fuera de rango (0.005-0.064)")
+    _chk("Pol. Az. Bco", lambda v: v < 99.46 or v > 99.99, "Pol fuera de rango (99.46-99.99)")
+    _chk("TempCondbc", lambda v: v != 20, "TempCondbc != 20")
+    _chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
+    _chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
+    _chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
+    _chk("Dens.Az.Bco", lambda v: v < 0.7 or v > 0.94, "Densidad fuera de rango (0.7-0.94)")
+    _chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
+    _chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
+    _chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
+    _chk("PeMtraAzLim", lambda v: v != 1000, "PeMtraAzLim != 1000")
+    _chk("LimadAz.Bco", lambda v: v < 0.3 or v > 10, "Limad fuera de rango (0.3-10)")
+    _chk("C.V. Az.Bco", lambda v: v < 20 or v > 50, "C.V. fuera de rango (20-50)")
+    _chk("Gra.AcBcoTot", lambda v: v != 100, "Gra.AcBcoTot != 100")
+    return "Muestra OK" if not errores else " | ".join(errores)
+
+
 def ejecutar_auditoria_dataframe(df_an):
-cols_excluir = {
-"Fecha",
-"Hora",
-"Fecha_Clean",
-"Hora_Clean",
-"Turno",
-"Analista_Firma",
-"Tipo_Analisis",
-"Templa Blanc",
-"Templa BcoEs",
-"Templa Crudo",
-}
-cols_datos = [c for c in df_an.columns if c not in cols_excluir]
-if cols_datos:
-df_filtrado = df_an.dropna(subset=cols_datos, how="all").copy()
-df_filtrado = df_filtrado[
-df_filtrado[cols_datos].apply(
-lambda r: any(str(v).strip() != "" for v in r if pd.notna(v)),
-axis=1,
-)
-]
-else:
-df_filtrado = df_an.copy()
-if df_filtrado.empty:
-return None, pd.DataFrame()
-if "Pol. Az.C.S" in df_filtrado.columns or "PHAz.CruSeco" in df_filtrado.columns:
-tipo = "Crudo Seco"
-estados = df_filtrado.apply(auditar_fila_crudo_seco, axis=1)
-elif "Pol. Az. B.E" in df_filtrado.columns or "PHAzucar B.E" in df_filtrado.columns:
-tipo = "Blanco Especial"
-estados = df_filtrado.apply(auditar_fila_blanco_especial, axis=1)
-elif "Pol. Az. Bco" in df_filtrado.columns or "PHAzucar Bco" in df_filtrado.columns:
-tipo = "Blanco"
-estados = df_filtrado.apply(auditar_fila_blanco, axis=1)
-else:
-return None, pd.DataFrame()
-df_res = df_filtrado.copy()
-df_res.insert(0, "Estado_Auditoria", estados)
-return tipo, df_res
+    cols_excluir = {
+        "Fecha",
+        "Hora",
+        "Fecha_Clean",
+        "Hora_Clean",
+        "Turno",
+        "Analista_Firma",
+        "Tipo_Analisis",
+        "Templa Blanc",
+        "Templa BcoEs",
+        "Templa Crudo",
+    }
+    cols_datos = [c for c in df_an.columns if c not in cols_excluir]
+    if cols_datos:
+        df_filtrado = df_an.dropna(subset=cols_datos, how="all").copy()
+        df_filtrado = df_filtrado[
+            df_filtrado[cols_datos].apply(
+                lambda r: any(str(v).strip() != "" for v in r if pd.notna(v)),
+                axis=1,
+            )
+        ]
+    else:
+        df_filtrado = df_an.copy()
+    if df_filtrado.empty:
+        return None, pd.DataFrame()
+    if "Pol. Az.C.S" in df_filtrado.columns or "PHAz.CruSeco" in df_filtrado.columns:
+        tipo = "Crudo Seco"
+        estados = df_filtrado.apply(auditar_fila_crudo_seco, axis=1)
+    elif "Pol. Az. B.E" in df_filtrado.columns or "PHAzucar B.E" in df_filtrado.columns:
+        tipo = "Blanco Especial"
+        estados = df_filtrado.apply(auditar_fila_blanco_especial, axis=1)
+    elif "Pol. Az. Bco" in df_filtrado.columns or "PHAzucar Bco" in df_filtrado.columns:
+        tipo = "Blanco"
+        estados = df_filtrado.apply(auditar_fila_blanco, axis=1)
+    else:
+        return None, pd.DataFrame()
+    df_res = df_filtrado.copy()
+    df_res.insert(0, "Estado_Auditoria", estados)
+    return tipo, df_res
+
+
 def cargar_asignacion_firmas():
-if os.path.exists(RUTA_REGISTRO_FIRMAS):
-try:
-with open(RUTA_REGISTRO_FIRMAS, "r", encoding="utf-8") as f:
-return json.load(f)
-except Exception:
-return {}
-return {}
+    if os.path.exists(RUTA_REGISTRO_FIRMAS):
+        try:
+            with open(RUTA_REGISTRO_FIRMAS, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+
 def guardar_asignacion_firmas(fechas_lista, ruta_firma):
-if ruta_firma == "AUTO" or not fechas_lista:
-return
-os.makedirs("datos", exist_ok=True)
-registro = cargar_asignacion_firmas()
-for f in set(fechas_lista):
-registro[f] = ruta_firma
-with open(RUTA_REGISTRO_FIRMAS, "w", encoding="utf-8") as out:
-json.dump(registro, out, indent=2)
+    if ruta_firma == "AUTO" or not fechas_lista:
+        return
+    os.makedirs("datos", exist_ok=True)
+    registro = cargar_asignacion_firmas()
+    for f in set(fechas_lista):
+        registro[f] = ruta_firma
+    with open(RUTA_REGISTRO_FIRMAS, "w", encoding="utf-8") as out:
+        json.dump(registro, out, indent=2)
+
+
 def extraer_fechas_de_excel(ruta_excel):
-fechas = set()
-try:
-df_raw = pd.read_excel(ruta_excel, header=None)
-for _, row in df_raw.iterrows():
-for val in row.values:
-if pd.isna(val):
-continue
-if isinstance(val, (datetime, pd.Timestamp)):
-fechas.add(val.strftime("%Y-%m-%d"))
-else:
-txt = str(val).strip()
-m_lote = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", txt)
-if m_lote:
-fechas.add(
-datetime.strptime(m_lote.group(1), "%d/%m/%Y").strftime(
-"%Y-%m-%d"
-)
-)
-elif re.match(r"^\d{2}/\d{2}/\d{4}$", txt):
-fechas.add(
-datetime.strptime(txt, "%d/%m/%Y").strftime("%Y-%m-%d")
-)
-elif re.match(r"^\d{4}-\d{2}-\d{2}", txt):
-fechas.add(txt[:10])
-except Exception:
-pass
-return list(fechas)
+    fechas = set()
+    try:
+        df_raw = pd.read_excel(ruta_excel, header=None)
+        for _, row in df_raw.iterrows():
+            for val in row.values:
+                if pd.isna(val):
+                    continue
+                if isinstance(val, (datetime, pd.Timestamp)):
+                    fechas.add(val.strftime("%Y-%m-%d"))
+                else:
+                    txt = str(val).strip()
+                    m_lote = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", txt)
+                    if m_lote:
+                        fechas.add(
+                            datetime.strptime(m_lote.group(1), "%d/%m/%Y").strftime(
+                                "%Y-%m-%d"
+                            )
+                        )
+                    elif re.match(r"^\d{2}/\d{2}/\d{4}$", txt):
+                        fechas.add(
+                            datetime.strptime(txt, "%d/%m/%Y").strftime("%Y-%m-%d")
+                        )
+                    elif re.match(r"^\d{4}-\d{2}-\d{2}", txt):
+                        fechas.add(txt[:10])
+    except Exception:
+        pass
+    return list(fechas)
+
+
 def buscar_plantilla_real(info_linea):
-if os.path.exists(info_linea["plantilla"]):
-return info_linea["plantilla"]
-todos_archivos = glob.glob("**/.xls", recursive=True)
-candidatos = [
-f
-for f in todos_archivos
-if not f.startswith("datos/") and not f.startswith("temp_pdf/")
-]
-clave = info_linea["clave_plantilla"]
-for f in candidatos:
-nombre = os.path.basename(f).lower()
-if clave == "crudo" and "crudo" in nombre:
-return f
-if clave == "especial" and "especial" in nombre:
-return f
-if clave == "sucroal" and "sucroal" in nombre:
-return f
-if (
-clave == "blanco_estandar"
-and "blanco" in nombre
-and "especial" not in nombre
-and "sucroal" not in nombre
-):
-return f
-raise FileNotFoundError(
-f"No se encontró plantilla para {clave}. Archivos: {candidatos}"
-)
+    if os.path.exists(info_linea["plantilla"]):
+        return info_linea["plantilla"]
+    todos_archivos = glob.glob("**/*.xls*", recursive=True)
+    candidatos = [
+        f
+        for f in todos_archivos
+        if not f.startswith("datos/") and not f.startswith("temp_pdf/")
+    ]
+    clave = info_linea["clave_plantilla"]
+    for f in candidatos:
+        nombre = os.path.basename(f).lower()
+        if clave == "crudo" and "crudo" in nombre:
+            return f
+        if clave == "especial" and "especial" in nombre:
+            return f
+        if clave == "sucroal" and "sucroal" in nombre:
+            return f
+        if (
+            clave == "blanco_estandar"
+            and "blanco" in nombre
+            and "especial" not in nombre
+            and "sucroal" not in nombre
+        ):
+            return f
+    raise FileNotFoundError(
+        f"No se encontró plantilla para {clave}. Archivos: {candidatos}"
+    )
+
+
 def obtener_catalogo_firmas():
-todas = sorted([f for f in glob.glob("firmas/*") if os.path.isfile(f)])
-catalogo = {"Automática (según Excel / Registro)": "AUTO"}
-for ruta in todas:
-nombre_base = os.path.basename(ruta)
-if "reviso" in nombre_base.lower() or "default" in nombre_base.lower():
-continue
-etiqueta = (
-os.path.splitext(nombre_base)[0]
-.replace("_", " ")
-.replace("-", " ")
-.title()
-)
-catalogo[etiqueta] = ruta
-return catalogo
+    todas = sorted([f for f in glob.glob("firmas/*") if os.path.isfile(f)])
+    catalogo = {"Automática (según Excel / Registro)": "AUTO"}
+    for ruta in todas:
+        nombre_base = os.path.basename(ruta)
+        if "reviso" in nombre_base.lower() or "default" in nombre_base.lower():
+            continue
+        etiqueta = (
+            os.path.splitext(nombre_base)[0]
+            .replace("_", " ")
+            .replace("-", " ")
+            .title()
+        )
+        catalogo[etiqueta] = ruta
+    return catalogo
+
+
 def normalizar_nombre_archivo(texto):
-texto = str(texto).replace("Emitido por:", "").strip().lower()
-texto = (
-unicodedata.normalize("NFKD", texto)
-.encode("ascii", "ignore")
-.decode("utf-8")
-)
-return re.sub(r"[^a-z0-9]+", "", texto).strip("")
+    texto = str(texto).replace("Emitido por:", "").strip().lower()
+    texto = (
+        unicodedata.normalize("NFKD", texto)
+        .encode("ascii", "ignore")
+        .decode("utf-8")
+    )
+    return re.sub(r"[^a-z0-9]+", "", texto).strip()
+
+
 def extraer_codigo_embalaje(texto_embalaje):
-texto = str(texto_embalaje).strip()
-if " - " in texto:
-primero, _ = texto.split(" - ", 1)
-return primero.strip()
-if "-" in texto:
-primero, resto = texto.split("-", 1)
-if primero.strip() == "Q":
-segunda = resto.split("-", 1)[0] if "-" in resto else resto
-return f"Q-{segunda.strip()}"
-return primero.strip()
-return texto
+    texto = str(texto_embalaje).strip()
+    if " - " in texto:
+        primero, _ = texto.split(" - ", 1)
+        return primero.strip()
+    if "-" in texto:
+        primero, resto = texto.split("-", 1)
+        if primero.strip() == "Q":
+            segunda = resto.split("-", 1)[0] if "-" in resto else resto
+            return f"Q-{segunda.strip()}"
+        return primero.strip()
+    return texto
+
+
 def clasificar_linea(codigo_emb):
-for linea, info in CONFIG_LINEAS.items():
-if codigo_emb in info["codigos"]:
-return linea
-return None
+    for linea, info in CONFIG_LINEAS.items():
+        if codigo_emb in info["codigos"]:
+            return linea
+    return None
+
+
 def limpiar_hora(valor):
-if pd.isna(valor):
-return ""
-if isinstance(valor, (int, float)):
-segundos = round(valor * 86400)
+    if pd.isna(valor):
+        return ""
+    if isinstance(valor, (int, float)):
+        segundos = round(valor * 86400)
 horas = (segundos // 3600) % 24
 minutos = (segundos % 3600) // 60
 return f"{horas:02d}:{minutos:02d}"
@@ -824,7 +846,7 @@ hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
 )
 escribir_celda(hoja, "C14", lote_fecha_espacios, negrilla=False)
 escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
-for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
+for celda_coord, col_excel, fmt_num, , _ in info_linea["celdas"]:
 val = datos_cert.get(col_excel)
 if val is not None and pd.notna(val) and val != "":
 val_final = round(float(val)) if fmt_num == "0" else float(val)
@@ -847,7 +869,7 @@ nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
 firmas_analistas = [
 f for f in todas_firmas if "reviso" not in os.path.basename(f).lower()
 ]
-palabras_analista = [p for p in nombre_firma.split("") if len(p) > 2]
+palabras_analista = [p for p in nombre_firma.split() if len(p) > 2]
 ruta_f_elab = next(
 (
 f
@@ -1071,7 +1093,9 @@ st.error(f"🚫 No generado:\n{row['Motivo_Rechazo']}")
 else:
 key_btn = f"btn_{row['Fecha_Clean']}{row['Codigo_Emb']}{idx}"
 if st.button(
-"📄 Generar PDF", key=key_btn, use_container_width=True
+"📄 Generar PDF",
+key=key_btn,
+use_container_width=True,
 ):
 try:
 with st.spinner("Generando certificado PDF..."):
