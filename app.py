@@ -1129,8 +1129,7 @@ else:
 col_a1, col_a2, col_a3 = st.columns([2, 2, 1.5])
 with col_a1:
 tipos_disp = ["Todos"] + sorted(
-df_auditoria_global["Tipo_Azucar"].unique
-().tolist()
+df_auditoria_global["Tipo_Azucar"].unique().tolist()
 )
 tipo_aud_sel = st.selectbox("Filtrar por Tipo de Azúcar:", tipos_disp)
 with col_a2:
@@ -1210,4 +1209,6 @@ data=buffer_excel.getvalue(),
 file_name=f"Auditoria_Rev_data_{datetime.now().strftime('%Y%m%d')}.xlsx",
 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
+
+
 
