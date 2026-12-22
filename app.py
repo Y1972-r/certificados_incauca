@@ -824,7 +824,7 @@ hoja, "E13", f"{fecha_venc_str} -> {fecha_venc_str}", negrilla=False
 )
 escribir_celda(hoja, "C14", lote_fecha_espacios, negrilla=False)
 escribir_celda(hoja, "F14", datos_cert["Cant_Total"], negrilla=True)
-for celda_coord, col_excel, fmt_num, , _ in info_linea["celdas"]:
+for celda_coord, col_excel, fmt_num, _, _ in info_linea["celdas"]:
 val = datos_cert.get(col_excel)
 if val is not None and pd.notna(val) and val != "":
 val_final = round(float(val)) if fmt_num == "0" else float(val)
@@ -867,7 +867,7 @@ firmas_analistas[0] if firmas_analistas else None,
 )
 if ruta_f_elab and os.path.exists(ruta_f_elab):
 f_lista = preparar_firma(
-ruta_f_elab, f"temp_pdf/rec{os.path.basename(ruta_f_elab)}.png", 170
+ruta_f_elab, f"temp_pdf/rec_{os.path.basename(ruta_f_elab)}.png", 170
 )
 hoja.add_image(XLImage(f_lista), "B40")
 ruta_f_rev = next(
@@ -1211,6 +1211,4 @@ data=buffer_excel.getvalue(),
 file_name=f"Auditoria_Rev_data_{datetime.now().strftime('%Y%m%d')}.xlsx",
 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
-
-
 
