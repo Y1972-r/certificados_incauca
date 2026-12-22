@@ -520,227 +520,242 @@ def limpiar_hora(valor):
         return ""
     if isinstance(valor, (int, float)):
         segundos = round(valor * 86400)
-horas = (segundos // 3600) % 24
-minutos = (segundos % 3600) // 60
-return f"{horas:02d}:{minutos:02d}"
-if isinstance(valor, (datetime, time, pd.Timestamp)):
-return f"{valor.hour:02d}:{valor.minute:02d}"
-match = re.search(r"(\d{1,2}):(\d{2})", str(valor).strip())
-return f"{int(match.group(1)):02d}:{int(match.group(2)):02d}" if match else ""
+        horas = (segundos // 3600) % 24
+        minutos = (segundos % 3600) // 60
+        return f"{horas:02d}:{minutos:02d}"
+    if isinstance(valor, (datetime, time, pd.Timestamp)):
+        return f"{valor.hour:02d}:{valor.minute:02d}"
+    match = re.search(r"(\d{1,2}):(\d{2})", str(valor).strip())
+    return f"{int(match.group(1)):02d}:{int(match.group(2)):02d}" if match else ""
+
+
 def obtener_turno(hora_hhmm):
-if not hora_hhmm or ":" not in hora_hhmm:
-return 1
-hora_str, _ = hora_hhmm.split(":", 1)
-h = int(hora_str)
-if 6 <= h < 14:
-return 1
-elif 14 <= h < 22:
-return 2
-else:
-return 3
+    if not hora_hhmm or ":" not in hora_hhmm:
+        return 1
+    hora_str, _ = hora_hhmm.split(":", 1)
+    h = int(hora_str)
+    if 6 <= h < 14:
+        return 1
+    elif 14 <= h < 22:
+        return 2
+    else:
+        return 3
+
+
 def preparar_firma(ruta_original, ruta_recortada, ancho_objetivo):
-img = PILImage.open(ruta_original).convert("RGBA")
-fondo = PILImage.new("RGBA", img.size, (255, 255, 255, 255))
-diff = ImageChops.difference(img.convert("RGB"), fondo.convert("RGB"))
-caja = diff.getbbox()
-if caja:
-img = img.crop(caja)
-nuevos_datos = []
-for r, g, b, a in img.getdata():
-if r > 240 and g > 240 and b > 240:
-nuevos_datos.append((255, 255, 255, 0))
-else:
-nuevos_datos.append((r, g, b, a))
-img.putdata(nuevos_datos)
-ancho_orig, alto_orig = img.size
-alto_objetivo = int(alto_orig * (ancho_objetivo / float(ancho_orig)))
-img = img.resize((ancho_objetivo, alto_objetivo), PILImage.Resampling.LANCZOS)
-img.save(ruta_recortada, "PNG")
-return ruta_recortada
+    img = PILImage.open(ruta_original).convert("RGBA")
+    fondo = PILImage.new("RGBA", img.size, (255, 255, 255, 255))
+    diff = ImageChops.difference(img.convert("RGB"), fondo.convert("RGB"))
+    caja = diff.getbbox()
+    if caja:
+        img = img.crop(caja)
+    nuevos_datos = []
+    for r, g, b, a in img.getdata():
+        if r > 240 and g > 240 and b > 240:
+            nuevos_datos.append((255, 255, 255, 0))
+        else:
+            nuevos_datos.append((r, g, b, a))
+    img.putdata(nuevos_datos)
+    ancho_orig, alto_orig = img.size
+    alto_objetivo = int(alto_orig * (ancho_objetivo / float(ancho_orig)))
+    img = img.resize((ancho_objetivo, alto_objetivo), PILImage.Resampling.LANCZOS)
+    img.save(ruta_recortada, "PNG")
+    return ruta_recortada
+
+
 def escribir_celda(hoja, coord, valor, negrilla=None, formato_num=None):
-celda = hoja[coord]
-if isinstance(celda, openpyxl.cell.cell.MergedCell):
-for rango in hoja.merged_cells.ranges:
-if coord in rango:
-celda = hoja.cell(row=rango.min_row, column=rango.min_col)
-break
-celda.value = valor
-if negrilla is not None and celda.font:
-nueva_fuente = copy(celda.font)
-nueva_fuente.bold = negrilla
-celda.font = nueva_fuente
-if formato_num:
-celda.number_format = formato_num
+    celda = hoja[coord]
+    if isinstance(celda, openpyxl.cell.cell.MergedCell):
+        for rango in hoja.merged_cells.ranges:
+            if coord in rango:
+                celda = hoja.cell(row=rango.min_row, column=rango.min_col)
+                break
+    celda.value = valor
+    if negrilla is not None and celda.font:
+        nueva_fuente = copy(celda.font)
+        nueva_fuente.bold = negrilla
+        celda.font = nueva_fuente
+    if formato_num:
+        celda.number_format = formato_num
+
+
 def leer_excel_analisis_limpio(ruta_o_buffer):
-df_top = pd.read_excel(ruta_o_buffer, header=None, nrows=10)
-emitido_por = "default_elaboro"
-fila_enc = 0
-for i, r in df_top.iterrows():
-vals = [str(x).strip() for x in r.values if pd.notna(x)]
-for v in vals:
-if v.startswith("Emitido por:"):
-emitido_por = normalizar_nombre_archivo(v)
-if "Fecha" in vals:
-fila_enc = i
-break
-if hasattr(ruta_o_buffer, "seek"):
-ruta_o_buffer.seek(0)
-df_an = pd.read_excel(ruta_o_buffer, skiprows=fila_enc)
-df_an.columns = [str(c).strip() for c in df_an.columns]
-return df_an, emitido_por
+    df_top = pd.read_excel(ruta_o_buffer, header=None, nrows=10)
+    emitido_por = "default_elaboro"
+    fila_enc = 0
+    for i, r in df_top.iterrows():
+        vals = [str(x).strip() for x in r.values if pd.notna(x)]
+        for v in vals:
+            if v.startswith("Emitido por:"):
+                emitido_por = normalizar_nombre_archivo(v)
+        if "Fecha" in vals:
+            fila_enc = i
+            break
+    if hasattr(ruta_o_buffer, "seek"):
+        ruta_o_buffer.seek(0)
+    df_an = pd.read_excel(ruta_o_buffer, skiprows=fila_enc)
+    df_an.columns = [str(c).strip() for c in df_an.columns]
+    return df_an, emitido_por
+
+
 @st.cache_data(ttl=60)
 def cargar_y_ponderar_datos():
-archivos_lotes = glob.glob("datos/lotes/**/.xlsx", recursive=True)
-registros_lotes = []
-errores_lectura = []
-for ruta in archivos_lotes:
-try:
-df_raw = pd.read_excel(ruta)
-df_raw.columns = [str(c).strip() for c in df_raw.columns]
-fecha_actual = None
-for _, row in df_raw.iterrows():
-fila_txt = " ".join([str(v) for v in row.values if pd.notna(v)])
-match_f = re.search(r"FECHA:\s(\d{2}/\d{2}/\d{4})", fila_txt)
-if match_f:
-fecha_actual = datetime.strptime(
-match_f.group(1), "%d/%m/%Y"
-).strftime("%Y-%m-%d")
-elif pd.notna(row.get("Lote")) and fecha_actual is not None:
-hora_c = limpiar_hora(row.get("Hora", ""))
-emb_txt = str(row.get("Embalaje", "")).strip()
-cod_emb = extraer_codigo_embalaje(emb_txt)
-linea = clasificar_linea(cod_emb)
-if hora_c and linea:
-registros_lotes.append(
-{
-"Fecha_Clean": fecha_actual,
-"Hora_Clean": hora_c,
-"Turno": obtener_turno(hora_c),
-"Linea": linea,
-"Codigo_Emb": cod_emb,
-"Embalaje": emb_txt,
-"Producto": str(row.get("Producto", "")).strip(),
-"Inicial": pd.to_numeric(
-row.get("Inicial"), errors="coerce"
-),
-"Final": pd.to_numeric(
-row.get("Final"), errors="coerce"
-),
-"Cant_Conv": (
-pd.to_numeric(
-row.get("Cant. Conv."), errors="coerce"
-)
-or 0
-),
-}
-)
-except Exception as e:
-errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
-archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
-lista_analisis = []
-lista_auditorias = []
-for ruta in archivos_analisis:
-try:
-df_an, emitido_por = leer_excel_analisis_limpio(ruta)
-df_an["Fecha_Clean"] = pd.to_datetime(
-df_an["Fecha"], errors="coerce"
-).dt.strftime("%Y-%m-%d")
-df_an["Hora_Clean"] = df_an["Hora"].apply(limpiar_hora)
-df_an["Turno"] = df_an["Hora_Clean"].apply(obtener_turno)
-df_an["Analista_Firma"] = emitido_por
-if "Pol. Az.C.S" in df_an.columns:
-df_an["Tipo_Analisis"] = "crudo"
-elif "Pol. Az. B.E" in df_an.columns:
-df_an["Tipo_Analisis"] = "blanco_esp"
-elif "Pol. Az. Bco" in df_an.columns:
-df_an["Tipo_Analisis"] = "blanco"
-else:
-continue
-df_an = df_an.dropna(subset=["Fecha_Clean"])
-lista_analisis.append(df_an)
-tipo_aud, df_aud = ejecutar_auditoria_dataframe(df_an)
-if tipo_aud and not df_aud.empty:
-df_aud.insert(1, "Tipo_Azucar", tipo_aud)
-df_aud.insert(2, "Archivo_Origen", os.path.basename(ruta))
-lista_auditorias.append(df_aud)
-except Exception as e:
-errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
-df_auditoria_global = (
-pd.concat(lista_auditorias, ignore_index=True)
-if lista_auditorias
-else pd.DataFrame()
-)
-if not registros_lotes or not lista_analisis:
-return pd.DataFrame(), df_auditoria_global, errores_lectura
-df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
-subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
-)
-df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
-certificados_diarios = []
-cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
-for (fecha, linea, cod_emb), grupo in df_lotes.groupby(
-["Fecha_Clean", "Linea", "Codigo_Emb"]
-):
-info_linea = CONFIG_LINEAS[linea]
-tipo_an = info_linea["tipo_analisis"]
-df_an_tipo = df_analisis_total[
-df_analisis_total["Tipo_Analisis"] == tipo_an
-].copy()
-cruce = pd.merge(
-grupo,
-df_an_tipo,
-on=["Fecha_Clean", "Hora_Clean", "Turno"],
-how="left",
-)
-tiene_compuesta = True
-if info_linea["requiere_compuesta"]:
-for c_req in cols_compuesta_bco:
-if c_req not in cruce.columns:
-cruce[c_req] = pd.NA
-else:
-cruce[c_req] = pd.to_numeric(cruce[c_req], errors="coerce")
-cruce["Es_Compuesta"] = (
-cruce["Pol. Az. Bco"].notna()
-& cruce["Ceniz.Az.Bco"].notna()
-& cruce["SO2.Az.Bco"].notna()
-)
-if not cruce["Es_Compuesta"].any():
-tiene_compuesta = False
-else:
-compuestas_dia = cruce[cruce["Es_Compuesta"]]
-for idx_c, row_c in cruce.iterrows():
-if not row_c["Es_Compuesta"]:
-comp_turno = compuestas_dia[
-compuestas_dia["Turno"] == row_c["Turno"]
-]
-fuente = (
-comp_turno.iloc[0]
-if not comp_turno.empty
-else compuestas_dia.iloc[0]
-)
-for _, col_excel, _, _, _ in info_linea["celdas"]:
-val_actual = pd.to_numeric(
-row_c.get(col_excel), errors="coerce"
-)
-if pd.isna(val_actual) and col_excel in fuente:
-cruce.at[idx_c, col_excel] = fuente[col_excel]
-cant_total = cruce["Cant_Conv"].sum()
-lote_min = (
-int(cruce["Inicial"].min()) if pd.notna(cruce["Inicial"].min()) else 0
-)
-lote_max = (
-int(cruce["Final"].max()) if pd.notna(cruce["Final"].max()) else 0
-)
-analistas_validos = cruce["Analista_Firma"].dropna().tolist()
-analista_dia = (
-analistas_validos[0] if analistas_validos else "default_elaboro"
-)
-primer_emb = grupo["Embalaje"].tolist()[0]
-primer_prod = grupo["Producto"].tolist()[0]
-registro_cert = {
-"Mes": fecha[:7],
-"Fecha_Clean": fecha,
-"Linea": linea,
+    archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
+    registros_lotes = []
+    errores_lectura = []
+    for ruta in archivos_lotes:
+        try:
+            df_raw = pd.read_excel(ruta)
+            df_raw.columns = [str(c).strip() for c in df_raw.columns]
+            fecha_actual = None
+            for _, row in df_raw.iterrows():
+                fila_txt = " ".join([str(v) for v in row.values if pd.notna(v)])
+                match_f = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", fila_txt)
+                if match_f:
+                    fecha_actual = datetime.strptime(
+                        match_f.group(1), "%d/%m/%Y"
+                    ).strftime("%Y-%m-%d")
+                elif pd.notna(row.get("Lote")) and fecha_actual is not None:
+                    hora_c = limpiar_hora(row.get("Hora", ""))
+                    emb_txt = str(row.get("Embalaje", "")).strip()
+                    cod_emb = extraer_codigo_embalaje(emb_txt)
+                    linea = clasificar_linea(cod_emb)
+                    if hora_c and linea:
+                        registros_lotes.append(
+                            {
+                                "Fecha_Clean": fecha_actual,
+                                "Hora_Clean": hora_c,
+                                "Turno": obtener_turno(hora_c),
+                                "Linea": linea,
+                                "Codigo_Emb": cod_emb,
+                                "Embalaje": emb_txt,
+                                "Producto": str(row.get("Producto", "")).strip(),
+                                "Inicial": pd.to_numeric(
+                                    row.get("Inicial"), errors="coerce"
+                                ),
+                                "Final": pd.to_numeric(
+                                    row.get("Final"), errors="coerce"
+                                ),
+                                "Cant_Conv": (
+                                    pd.to_numeric(
+                                        row.get("Cant. Conv."), errors="coerce"
+                                    )
+                                    or 0
+                                ),
+                            }
+                        )
+        except Exception as e:
+            errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
+
+    archivos_analisis = glob.glob("datos/analisis/**/*.xlsx", recursive=True)
+    lista_analisis = []
+    lista_auditorias = []
+    for ruta in archivos_analisis:
+        try:
+            df_an, emitido_por = leer_excel_analisis_limpio(ruta)
+            df_an["Fecha_Clean"] = pd.to_datetime(
+                df_an["Fecha"], errors="coerce"
+            ).dt.strftime("%Y-%m-%d")
+            df_an["Hora_Clean"] = df_an["Hora"].apply(limpiar_hora)
+            df_an["Turno"] = df_an["Hora_Clean"].apply(obtener_turno)
+            df_an["Analista_Firma"] = emitido_por
+            if "Pol. Az.C.S" in df_an.columns:
+                df_an["Tipo_Analisis"] = "crudo"
+            elif "Pol. Az. B.E" in df_an.columns:
+                df_an["Tipo_Analisis"] = "blanco_esp"
+            elif "Pol. Az. Bco" in df_an.columns:
+                df_an["Tipo_Analisis"] = "blanco"
+            else:
+                continue
+            df_an = df_an.dropna(subset=["Fecha_Clean"])
+            lista_analisis.append(df_an)
+            tipo_aud, df_aud = ejecutar_auditoria_dataframe(df_an)
+            if tipo_aud and not df_aud.empty:
+                df_aud.insert(1, "Tipo_Azucar", tipo_aud)
+                df_aud.insert(2, "Archivo_Origen", os.path.basename(ruta))
+                lista_auditorias.append(df_aud)
+        except Exception as e:
+            errores_lectura.append(f"Error leyendo {os.path.basename(ruta)}: {e}")
+
+    df_auditoria_global = (
+        pd.concat(lista_auditorias, ignore_index=True)
+        if lista_auditorias
+        else pd.DataFrame()
+    )
+    if not registros_lotes or not lista_analisis:
+        return pd.DataFrame(), df_auditoria_global, errores_lectura
+
+    df_lotes = pd.DataFrame(registros_lotes).drop_duplicates(
+        subset=["Fecha_Clean", "Hora_Clean", "Codigo_Emb", "Inicial", "Final"]
+    )
+    df_analisis_total = pd.concat(lista_analisis, ignore_index=True)
+    certificados_diarios = []
+    cols_compuesta_bco = ["Pol. Az. Bco", "Ceniz.Az.Bco", "SO2.Az.Bco"]
+
+    for (fecha, linea, cod_emb), grupo in df_lotes.groupby(
+        ["Fecha_Clean", "Linea", "Codigo_Emb"]
+    ):
+        info_linea = CONFIG_LINEAS[linea]
+        tipo_an = info_linea["tipo_analisis"]
+        df_an_tipo = df_analisis_total[
+            df_analisis_total["Tipo_Analisis"] == tipo_an
+        ].copy()
+        cruce = pd.merge(
+            grupo,
+            df_an_tipo,
+            on=["Fecha_Clean", "Hora_Clean", "Turno"],
+            how="left",
+        )
+        tiene_compuesta = True
+        if info_linea["requiere_compuesta"]:
+            for c_req in cols_compuesta_bco:
+                if c_req not in cruce.columns:
+                    cruce[c_req] = pd.NA
+                else:
+                    cruce[c_req] = pd.to_numeric(cruce[c_req], errors="coerce")
+            cruce["Es_Compuesta"] = (
+                cruce["Pol. Az. Bco"].notna()
+                & cruce["Ceniz.Az.Bco"].notna()
+                & cruce["SO2.Az.Bco"].notna()
+            )
+            if not cruce["Es_Compuesta"].any():
+                tiene_compuesta = False
+            else:
+                compuestas_dia = cruce[cruce["Es_Compuesta"]]
+                for idx_c, row_c in cruce.iterrows():
+                    if not row_c["Es_Compuesta"]:
+                        comp_turno = compuestas_dia[
+                            compuestas_dia["Turno"] == row_c["Turno"]
+                        ]
+                        fuente = (
+                            comp_turno.iloc[0]
+                            if not comp_turno.empty
+                            else compuestas_dia.iloc[0]
+                        )
+                        for _, col_excel, _, _, _ in info_linea["celdas"]:
+                            val_actual = pd.to_numeric(
+                                row_c.get(col_excel), errors="coerce"
+                            )
+                            if pd.isna(val_actual) and col_excel in fuente:
+                                cruce.at[idx_c, col_excel] = fuente[col_excel]
+
+        cant_total = cruce["Cant_Conv"].sum()
+        lote_min = (
+            int(cruce["Inicial"].min()) if pd.notna(cruce["Inicial"].min()) else 0
+        )
+        lote_max = (
+            int(cruce["Final"].max()) if pd.notna(cruce["Final"].max()) else 0
+        )
+        analistas_validos = cruce["Analista_Firma"].dropna().tolist()
+        analista_dia = (
+            analistas_validos[0] if analistas_validos else "default_elaboro"
+        )
+        primer_emb = grupo["Embalaje"].tolist()[0]
+        primer_prod = grupo["Producto"].tolist()[0]
+        registro_cert = {
+            "Mes": fecha[:7],
+            "Fecha_Clean": fecha,
+            "Linea": linea,
 "Codigo_Emb": cod_emb,
 "Embalaje": primer_emb,
 "Producto": primer_prod,
