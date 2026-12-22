@@ -464,7 +464,7 @@ raise FileNotFoundError(
 f"No se encontró plantilla para {clave}. Archivos: {candidatos}"
 )
 def obtener_catalogo_firmas():
-todas = sorted(glob.glob("firmas/."))
+todas = sorted([f for f in glob.glob("firmas/*") if os.path.isfile(f)])
 catalogo = {"Automática (según Excel / Registro)": "AUTO"}
 for ruta in todas:
 nombre_base = os.path.basename(ruta)
@@ -578,7 +578,7 @@ df_an.columns = [str(c).strip() for c in df_an.columns]
 return df_an, emitido_por
 @st.cache_data(ttl=60)
 def cargar_y_ponderar_datos():
-archivos_lotes = glob.glob("datos/lotes/**/*.xlsx", recursive=True)
+archivos_lotes = glob.glob("datos/lotes/**/.xlsx", recursive=True)
 registros_lotes = []
 errores_lectura = []
 for ruta in archivos_lotes:
@@ -588,7 +588,7 @@ df_raw.columns = [str(c).strip() for c in df_raw.columns]
 fecha_actual = None
 for _, row in df_raw.iterrows():
 fila_txt = " ".join([str(v) for v in row.values if pd.notna(v)])
-match_f = re.search(r"FECHA:\s*(\d{2}/\d{2}/\d{4})", fila_txt)
+match_f = re.search(r"FECHA:\s(\d{2}/\d{2}/\d{4})", fila_txt)
 if match_f:
 fecha_actual = datetime.strptime(
 match_f.group(1), "%d/%m/%Y"
@@ -833,7 +833,7 @@ escribir_celda(
 hoja, celda_coord, val_final, negrilla=False, formato_num=fmt_num
 )
 os.makedirs("temp_pdf", exist_ok=True)
-todas_firmas = glob.glob("firmas/.")
+todas_firmas = [f for f in glob.glob("firmas/*") if os.path.isfile(f)]
 registro_dias = cargar_asignacion_firmas()
 fecha_cert = datos_cert["Fecha_Clean"]
 ruta_f_elab = None
@@ -882,7 +882,7 @@ f"{datos_cert['Codigo_Emb']}{datos_cert['Fecha_Clean']}{datos_cert['Rango_Lote']
 )
 id_limpio = re.sub(r"[^A-Za-z0-9_-]", "", id_archivo)
 ext_plantilla = os.path.splitext(ruta_plantilla)[1]
-excel_temp = f"temp_pdf/temp{id_limpio}{ext_plantilla}"
+excel_temp = f"temp_pdf/temp_{id_limpio}{ext_plantilla}"
 pdf_final = f"temp_pdf/Certificado_{id_limpio}.pdf"
 wb.save(excel_temp)
 subprocess.run(
@@ -1154,7 +1154,8 @@ else "0 errores"
 ),
 delta_color="inverse",
 )
-df_ver_aud = df_auditoria_global.copy()
+df_ver
+_aud = df_auditoria_global.copy()
 if tipo_aud_sel != "Todos":
 df_ver_aud = df_ver_aud[df_ver_aud["Tipo_Azucar"] == tipo_aud_sel]
 if solo_errores:
