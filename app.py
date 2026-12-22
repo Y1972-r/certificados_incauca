@@ -847,7 +847,7 @@ nombre_firma = datos_cert.get("Analista_Firma", "default_elaboro")
 firmas_analistas = [
 f for f in todas_firmas if "reviso" not in os.path.basename(f).lower()
 ]
-palabras_analista = [p for p in nombre_firma.split("_") if len(p) > 2]
+palabras_analista = [p for p in nombre_firma.split("") if len(p) > 2]
 ruta_f_elab = next(
 (
 f
@@ -867,7 +867,7 @@ firmas_analistas[0] if firmas_analistas else None,
 )
 if ruta_f_elab and os.path.exists(ruta_f_elab):
 f_lista = preparar_firma(
-ruta_f_elab, f"temp_pdf/rec_{os.path.basename(ruta_f_elab)}.png", 170
+ruta_f_elab, f"temp_pdf/rec{os.path.basename(ruta_f_elab)}.png", 170
 )
 hoja.add_image(XLImage(f_lista), "B40")
 ruta_f_rev = next(
@@ -1129,7 +1129,8 @@ else:
 col_a1, col_a2, col_a3 = st.columns([2, 2, 1.5])
 with col_a1:
 tipos_disp = ["Todos"] + sorted(
-df_auditoria_global["Tipo_Azucar"].unique().tolist()
+df_auditoria_global["Tipo_Azucar"].unique
+().tolist()
 )
 tipo_aud_sel = st.selectbox("Filtrar por Tipo de Azúcar:", tipos_disp)
 with col_a2:
