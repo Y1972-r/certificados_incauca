@@ -272,32 +272,37 @@ def auditar_fila_blanco(row):
 "Dens.Az.Bco",
 "AR Az Bco",
 "PeMtraSedSuc",
-"SedAzSucro",
-"PeMtraAzLim",
-"LimadAz.Bco",
-"C.V. Az.Bco",
-"Gra.AcBcoTot",
-]
-vals = {c: _num_val(row, c) for c in cols_all}
-for c, v in vals.items():
-if v == "NO_NUM":
-_add_err(errores, f"Valor no numérico en {c}")
-if vals["PHAzucar Bco"] is None:
-_add_err(errores, "Falta PHAzucar Bco")
-if vals["AnchoCelda"] is None:
-_add_err(errores, "Falta AnchoCelda")
-if vals["Color Az.Bco"] is None:
-_add_err(errores, "Falta Color Az.Bco")
-if vals["Turb. Az.Bco"] is None:
-_add_err(errores, "Falta Turb. Az.Bco")
-if vals["Hum.R.Az.Bco"] is None:
-_add_err(errores, "Falta Hum.R.Az.Bco")
-if vals["SedAzSucro"] is None:
-_add_err(errores, "Falta SedAzSucro")
-if vals["Pol. Az. Bco"] is not None:
-req_pol = [
-("AnchoCelda", "Falta AnchoCelda (Req. por Pol)"),
-("PHAzucar Bco", "Falta PHAzucar Bco (Req. por Pol)"),
+        "SedAzSucro",
+        "PeMtraAzLim",
+        "LimadAz.Bco",
+        "C.V. Az.Bco",
+        "Gra.AcBcoTot",
+    ]
+
+    vals = {c: _num_val(row, c) for c in cols_all}
+
+    for c, v in vals.items():
+        if v == "NO_NUM":
+            _add_err(errores, f"Valor no numérico en {c}")
+
+    if vals["PHAzucar Bco"] is None:
+        _add_err(errores, "Falta PHAzucar Bco")
+    if vals["AnchoCelda"] is None:
+        _add_err(errores, "Falta AnchoCelda")
+    if vals["Color Az.Bco"] is None:
+        _add_err(errores, "Falta Color Az.Bco")
+    if vals["Turb. Az.Bco"] is None:
+        _add_err(errores, "Falta Turb. Az.Bco")
+    if vals["Hum.R.Az.Bco"] is None:
+        _add_err(errores, "Falta Hum.R.Az.Bco")
+    if vals["SedAzSucro"] is None:
+        _add_err(errores, "Falta SedAzSucro")
+
+    if vals["Pol. Az. Bco"] is not None:
+        req_pol = [
+            ("AnchoCelda", "Falta AnchoCelda (Req. por Pol)"),
+            ("PHAzucar Bco", "Falta PHAzucar Bco (Req. por Pol)"),
+
 ("Color Az.Bco", "Falta Color Az.Bco (Req. por Pol)"),
 ("Turb. Az.Bco", "Falta Turb. Az.Bco (Req. por Pol)"),
 ("Hum.R.Az.Bco", "Falta Hum.R.Az.Bco (Req. por Pol)"),
