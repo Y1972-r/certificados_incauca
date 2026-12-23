@@ -307,44 +307,48 @@ def auditar_fila_blanco(row):
 ("Turb. Az.Bco", "Falta Turb. Az.Bco (Req. por Pol)"),
 ("Hum.R.Az.Bco", "Falta Hum.R.Az.Bco (Req. por Pol)"),
 ("TempCondbc", "Falta TempCondbc (Req. por Pol)"),
-("Ceniz.Az.Bco", "Falta Ceniz.Az.Bco (Req. por Pol)"),
-("Gramos AzSO2", "Falta Gramos AzSO2 (Req. por Pol)"),
-("SO2.Az.Bco", "Falta SO2.Az.Bco (Req. por Pol)"),
-("Dens.Az.Bco", "Falta Dens.Az.Bco (Req. por Pol)"),
-("AR Az Bco", "Falta AR Az Bco (Req. por Pol)"),
-("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
-("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
-("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
-("LimadAz.Bco", "Falta LimadAz.Bco (Req. por Pol)"),
-("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
-("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
-]
-for col_k, msg_k in req_pol:
-if vals[col_k] is None:
-_add_err(errores, msg_k)
-def _chk(col_k, cond, msg):
-v = vals[col_k]
-if isinstance(v, float) and cond(v):
-_add_err(errores, msg)
-_chk("PHAzucar Bco", lambda v: v < 6.0 or v > 7.6, "PH fuera de rango (6.0-7.6)")
-_chk("AnchoCelda", lambda v: v != 1, "AnchoCelda != 1")
-_chk("Color Az.Bco", lambda v: v < 15 or v > 393, "Color fuera de rango (15-393)")
-_chk("Turb. Az.Bco", lambda v: v < 2 or v > 243, "Turbidez fuera de rango (2-243)")
-_chk("Hum.R.Az.Bco", lambda v: v < 0.005 or v > 0.064, "Humedad fuera de rango (0.005-0.064)")
-_chk("Pol. Az. Bco", lambda v: v < 99.46 or v > 99.99, "Pol fuera de rango (99.46-99.99)")
-_chk("TempCondbc", lambda v: v != 20, "TempCondbc != 20")
-_chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
-_chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
-_chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
-_chk("Dens.Az.Bco", lambda v: v < 0.7 or v > 0.94, "Densidad fuera de rango (0.7-0.94)")
-_chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
-_chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
-_chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
-_chk("PeMtraAzLim", lambda v: v != 1000, "PeMtraAzLim != 1000")
-_chk("LimadAz.Bco", lambda v: v < 0.3 or v > 10, "Limad fuera de rango (0.3-10)")
-_chk("C.V. Az.Bco", lambda v: v < 20 or v > 50, "C.V. fuera de rango (20-50)")
-_chk("Gra.AcBcoTot", lambda v: v != 100, "Gra.AcBcoTot != 100")
-return "Muestra OK" if not errores else " | ".join(errores)
+            ("Ceniz.Az.Bco", "Falta Ceniz.Az.Bco (Req. por Pol)"),
+            ("Gramos AzSO2", "Falta Gramos AzSO2 (Req. por Pol)"),
+            ("SO2.Az.Bco", "Falta SO2.Az.Bco (Req. por Pol)"),
+            ("Dens.Az.Bco", "Falta Dens.Az.Bco (Req. por Pol)"),
+            ("AR Az Bco", "Falta AR Az Bco (Req. por Pol)"),
+            ("PeMtraSedSuc", "Falta PeMtraSedSuc (Req. por Pol)"),
+            ("SedAzSucro", "Falta SedAzSucro (Req. por Pol)"),
+            ("PeMtraAzLim", "Falta PeMtraAzLim (Req. por Pol)"),
+            ("LimadAz.Bco", "Falta LimadAz.Bco (Req. por Pol)"),
+            ("C.V. Az.Bco", "Falta C.V. Az.Bco (Req. por Pol)"),
+            ("Gra.AcBcoTot", "Falta Gra.AcBcoTot (Req. por Pol)"),
+        ]
+        for col_k, msg_k in req_pol:
+            if vals[col_k] is None:
+                _add_err(errores, msg_k)
+
+    def _chk(col_k, cond, msg):
+        v = vals[col_k]
+        if isinstance(v, float) and cond(v):
+            _add_err(errores, msg)
+
+    _chk("PHAzucar Bco", lambda v: v < 6.0 or v > 7.6, "PH fuera de rango (6.0-7.6)")
+    _chk("AnchoCelda", lambda v: v != 1, "AnchoCelda != 1")
+    _chk("Color Az.Bco", lambda v: v < 15 or v > 393, "Color fuera de rango (15-393)")
+    _chk("Turb. Az.Bco", lambda v: v < 2 or v > 243, "Turbidez fuera de rango (2-243)")
+    _chk("Hum.R.Az.Bco", lambda v: v < 0.005 or v > 0.064, "Humedad fuera de rango (0.005-0.064)")
+    _chk("Pol. Az. Bco", lambda v: v < 99.46 or v > 99.99, "Pol fuera de rango (99.46-99.99)")
+    _chk("TempCondbc", lambda v: v != 20, "TempCondbc != 20")
+    _chk("Ceniz.Az.Bco", lambda v: v < 0.003 or v > 0.142, "Cenizas fuera de rango (0.003-0.142)")
+    _chk("Gramos AzSO2", lambda v: v != 40, "Gramos AzSO2 != 40")
+    _chk("SO2.Az.Bco", lambda v: v < 0.001 or v > 9.3, "SO2 fuera de rango (0.001-9.3)")
+    _chk("Dens.Az.Bco", lambda v: v < 0.7 or v > 0.94, "Densidad fuera de rango (0.7-0.94)")
+    _chk("AR Az Bco", lambda v: v < 0.002 or v > 0.06, "AR fuera de rango (0.002-0.060)")
+    _chk("PeMtraSedSuc", lambda v: v != 300 and v != 500, "PeMtraSedSuc debe ser 300 o 500")
+    _chk("SedAzSucro", lambda v: v < 1 or v > 75, "SedAzSucro fuera de rango (1-75)")
+    _chk("PeMtraAzLim", lambda v: v != 1000, "PeMtraAzLim != 1000")
+    _chk("LimadAz.Bco", lambda v: v < 0.3 or v > 10, "Limad fuera de rango (0.3-10)")
+    _chk("C.V. Az.Bco", lambda v: v < 20 or v > 50, "C.V. fuera de rango (20-50)")
+    _chk("Gra.AcBcoTot", lambda v: v != 100, "Gra.AcBcoTot != 100")
+
+    return "Muestra OK" if not errores else " | ".join(errores)
+
 def ejecutar_auditoria_dataframe(df_an):
 cols_excluir = {
 "Fecha",
